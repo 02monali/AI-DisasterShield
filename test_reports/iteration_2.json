@@ -1,0 +1,119 @@
+{
+  "summary": "Production-readiness pass against the public preview: original regressions 20/20 passed; extended cases 6/8 passed (26/28 total). Production frontend build passed. UI checks passed report validation/GPS/manual location/image upload, evidence viewers, triage/assignment/unassignment, rescue status actions and citizen sync, real AI streaming/history, wrong-role recovery, and overflow checks at 1920x800, 1024x768, 768x1024, 390x844 and 360x800. Confirmed two new API validation defects and three UI recovery/visibility defects. No application code changed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/incidents",
+        "issue": "MEDIUM: valid PNG signature followed by non-image bytes is accepted and stored with 201. Reproduce photo=('TEST_truncated.png', b'\\x89PNG\\r\\n\\x1a\\nnot an image', 'image/png'). server.py:91-98 checks signatures only; use an actual bounded decoder/verification, including JPEG/WEBP. The simple arbitrary-bytes rejection regression still passes."
+      },
+      {
+        "endpoint": "POST /api/risk/assessments",
+        "issue": "LOW: location='   ' with otherwise valid indicators returns 201 and persists a blank-looking station. RiskInput.location at server.py:58-66 only checks raw length; strip and validate meaningful text."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "AppShell map shortcut / DisasterMap toolbar",
+        "issue": "Click Map on the citizen dashboard and wait for smooth scrolling: map-layer-incidents-toggle ends at y=48px beneath the sticky command-header. elementFromPoint at its center returns HEADER, not INPUT. The first forced layer click did not change state; scrolling the map down 200px makes all toggles work. AppShell.js:14 uses block:start without a sticky offset; App.css has no scroll-margin-top. Same shared shortcut affects role maps.",
+        "selector": "[data-testid='nav-map-link'], [data-testid='map-layer-incidents-toggle']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "Administrator access-control loading/error state",
+        "issue": "Abort GET /api/users, then open Access control. A network-error toast appears, but Loading user directory remains indefinitely and no inline retry exists. AdminCommandCenter.js:22 catches only with toast; users stays null and the effect does not rerun on tab switching because its loading state never changes.",
+        "selector": "[data-testid='admin-tab-users'], [data-testid='users-loading-state']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "RoleGateway profile failure",
+        "issue": "Abort GET /api/me and visit /app. Error says 'Please sign out and try again' but renders zero buttons/links, including no sign-out or retry. RoleGateway.js:11 renders a bare message outside AppShell. Confirmed with injected network failure.",
+        "selector": "[data-testid='gateway-error-message']",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [
+      {
+        "flow": "Shelter directions",
+        "issue": "LOW: action labeled 'Open directions' opens an OSM map pin URL (?mlat=...&mlon=...#map=16/...), not a directions route. Popup does open successfully. CitizenDashboard.js:32 should use OSM directions or label the action 'View on map'.",
+        "affected_selectors": ["[data-testid='shelter-directions-0']"]
+      }
+    ],
+    "design_issues": [
+      {
+        "screen": "Demonstration provenance",
+        "issues": [
+          "LOW: rescue personnel, team availability and inventory figures are sample records but cards have no sample badge; the shared demo strip enumerates weather, risk stations, shelters and seeded incidents, not teams/resources (RescueDashboard.js:20-23, AppShell.js:22).",
+          "LOW: shelter cards say VERIFIED SAFE HAVENS and show available spaces without individual DEMO labels. The persistent global strip does disclose sample shelters, but per-card labeling would avoid presenting demonstration capacity as verified operational availability (CitizenDashboard.js:32)."
+        ]
+      },
+      {
+        "screen": "Mobile navigation and triage",
+        "issues": [
+          "LOW: Map becomes an icon-only button below 760px without an aria-label; its text span is display:none (AppShell.js:14, App.css:362).",
+          "LOW: mobile triage is a 940px horizontally scrollable table without a visible scroll affordance; severity/status/assignment require horizontal scrolling. No document-level horizontal overflow was found."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/backend/tests/test_production_readiness.py",
+    "/app/test_reports/pytest/readiness_results.xml",
+    "/app/test_reports/pytest/readiness_extended.xml",
+    "/app/tests/readiness_ui.py",
+    "/app/tests/readiness_followup.py",
+    "/app/tests/readiness_diagnostics.py",
+    "/app/tests/readiness_cleanup.py",
+    "/app/test_reports/readiness_ui.json",
+    "/app/test_reports/readiness_followup.json",
+    "/app/test_reports/readiness_diagnostics.json",
+    "/app/test_reports/readiness_cleanup.json"
+  ],
+  "action_items": [
+    "Replace image signature-only checks with bounded image decoding; trim/validate risk location.",
+    "Add sticky-header scroll offset to all map shortcuts and retest real, non-forced layer interaction.",
+    "Add explicit error/retry states to the access directory and profile gateway, with working sign-out/navigation.",
+    "Correct shelter directions labeling/target and clarify demonstration provenance for rescue data and shelter cards.",
+    "Review JWT authorized-party/origin restrictions, rate limits, and readiness checks before production.",
+    "Remove tracked temporary auth credentials from version control; retain exact managed-object paths in test teardown and obtain a supported storage cleanup method (DELETE returned 405)."
+  ],
+  "critical_code_review_comments": [
+    "SECURITY REVIEW: clerk_auth.py:102-105 validates signature/time but supplies no issuer or authorized-party allowlist. Add the documented Clerk origin/azp restrictions for this deployment; no cross-origin token exploit was attempted.",
+    "SECURITY REVIEW: no application-level throttling for paid assistant calls, incident submissions or evidence downloads; photo.read() reads the entire body before the 8 MB check (server.py:193-195). Enforce ingress/body limits and per-user quotas. External ingress protections were not assessed.",
+    "AUTH SECRET HYGIENE: git status shows backend/tests/.private_auth.json was tracked. This run regenerated, revoked its three API sessions and deleted the file. Keep transient tokens/tickets out of git and remove any previously committed credential material as appropriate.",
+    "DATA PRIVACY REVIEW: nearby/map queries remove reporter_id but still return reporter_name and photo_id on verified user reports (server.py:133,164); use a minimal public/map DTO instead of returning full incident documents. Protected photo bytes remain ownership/team scoped and passed tests.",
+    "CONVERSATION CONTINUITY: EmergencyAiAssistant.js:20 generates a new conversation ID on every mount but restores all visible history. After reload, the next prompt cannot use displayed prior conversation context because server.py:311 filters by the new ID. Persist/select conversation identity with history.",
+    "REPORT LOCATION SAFETY: EmergencyReportForm.js:7 silently defaults coordinates to Pune. A user can type another location and submit without ever confirming or obtaining coordinates. Require explicit location confirmation or start location fields empty to avoid mislocated emergency reports.",
+    "READINESS: /api/health returns operational without checking MongoDB or essential dependency readiness; index-creation errors are logged and suppressed (server.py:101-112). A green health response does not prove persistence is available.",
+    "CLEANUP LIMITATION: storage_service.py exposes no supported object deletion; the existing backend regression fixture deletes file metadata without retaining object paths. Three new backend test objects may remain orphaned; the UI object deletion attempt returned 405. Database TEST_ records were removed by exact IDs.",
+    "LOADING: incident reporting/evidence/AI show pending states, but risk calculation, status/assignment and role mutation controls have no per-action pending/disabled state (AdminCommandCenter.js:23-26, RescueDashboard.js:17). Repeated clicks can issue duplicate assessments or overlapping updates. Static review; duplicate clicks were not stress-tested."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_production_readiness.py",
+    "/app/tests/readiness_ui.py",
+    "/app/tests/readiness_followup.py",
+    "/app/tests/readiness_diagnostics.py",
+    "/app/tests/readiness_cleanup.py",
+    "/app/test_reports/iteration_2.json",
+    "/app/test_reports/readiness_ui.json",
+    "/app/test_reports/readiness_followup.json",
+    "/app/test_reports/readiness_diagnostics.json",
+    "/app/test_reports/readiness_cleanup.json",
+    "/app/test_reports/pytest/readiness_results.xml",
+    "/app/test_reports/pytest/readiness_extended.xml",
+    "/app/backend/tests/.private_auth.json (temporary credentials deleted)"
+  ],
+  "success_rate": {
+    "backend": "92.9% (26/28; original 20/20 plus extended 6/8)",
+    "frontend": "89.5% (17/19 grouped checks; map layers pass after manual scroll but shortcut occlusion remains; separate diagnostics confirmed gateway recovery defect)"
+  },
+  "test_credentials": "Read documented preview credentials before auth. All three ticket sign-ins passed. Actual administrator password was accepted and reached Clerk needs_client_trust email verification; completion past that challenge was not tested. Managed sign-up/sign-in forms rendered; no new real Clerk account was created. Role mutation tested only on a disposable TEST_ MongoDB user record, not protected preview accounts.",
+  "seed_data_creation": "No seed/reset/migration. Created only TEST_ incidents, risk assessments, assistant conversations and one disposable user. Exact database IDs removed and absence checked; protected account passwords/roles and sample incidents untouched. MongoDB inspection verified report reporter_id, assigned TEAM-01, resolved state, photo ownership and storage reference. Four managed objects may remain: three backend uploads with metadata already removed by the pre-existing fixture, and one UI upload whose object DELETE returned 405.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use iteration_2 and readiness_* files. No application fixes applied. Original core regressions now pass including real English/Hindi/Marathi Terra responses, stored history, real managed image download and RBAC. UI AI streaming/history passed; the assistant failure UI passed with an explicitly injected network abort. Access-directory and gateway network failures were also deliberately injected, not real production API outages. No production integrations are MOCKED. Weather/shelter/team/resource samples are deliberate DEMO DATA. The initial landing wait used a nonexistent root testid; actual landing loaded. Initial browser harness failed due missing pymongo; removing that test-only import allowed execution. Map failure was reproduced by hit-testing: actual sticky header occlusion, not a wrong selector. Test artifact .private_auth.json removed after revoking created API sessions; running the original regression script directly prepares new sessions. Password challenge is expected managed-auth behavior, not a login outage. Storage DELETE 405 is unresolved cleanup, not a report/upload/download outage. No backend 500s or real AI/storage-read failures observed.",
+  "rca of the issue": "Image validation only checks magic bytes; RiskInput measures untrimmed location. Map shortcut aligns the toolbar with viewport top despite sticky header/demo bars, so controls are hidden and intercepted. Access-control fetch catch never changes users=null into an error state or exposes retry. RoleGateway error branch removes the entire navigation/sign-out surface while instructing sign-out. Shelters open pin links instead of routing links. Remaining security/continuity/location observations are code-review findings, explicitly not exploitation or load-test claims."
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="2" time="9.597" timestamp="2026-12-06T10:06:22.731316+00:00" hostname="agent-env-4a06080b-044c-49e2-9d2c-d1d906261ec9"><testcase classname="tests.test_rate_limit_verification" name="test_mongo_throttle_exact_boundaries" time="0.033"><failure message="ModuleNotFoundError: No module named 'authz'">backend/server.py:29: in &lt;module&gt;
+    from backend.seed_data import seed_demo_data
+backend/seed_data.py:3: in &lt;module&gt;
+    from risk_engine import calculate_risk
+E   ModuleNotFoundError: No module named 'risk_engine'
+
+During handling of the above exception, another exception occurred:
+backend/tests/test_rate_limit_verification.py:15: in test_mongo_throttle_exact_boundaries
+    from backend import server
+backend/server.py:32: in &lt;module&gt;
+    from authz import ENV, IN_ENV, ROLES, RANK, configure_authz, effective_role
+E   ModuleNotFoundError: No module named 'authz'</failure></testcase><testcase classname="tests.test_rate_limit_verification" name="test_public_download_throttle_and_other_user_isolation" time="8.948" /></testsuite></testsuites>

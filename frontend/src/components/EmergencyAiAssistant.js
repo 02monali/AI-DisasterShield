@@ -17,10 +17,16 @@ export const EmergencyAiAssistant = () => {
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
-  const conversation = useRef(globalThis.crypto?.randomUUID?.() || String(Date.now()));
+  const conversation = useRef(localStorage.getItem("disastershield-conversation-id") || globalThis.crypto?.randomUUID?.() || String(Date.now()));
 
   useEffect(() => {
-    apiRequest(getToken, "get", "/assistant/history?limit=12").then(({ data }) => { setMessages(data); setHistoryError(false); }).catch(() => setHistoryError(true));
+    localStorage.setItem("disastershield-conversation-id", conversation.current);
+    apiRequest(getToken, "get", "/assistant/history?limit=12").then(({ data }) => {
+      setMessages(data);
+      const latestConversation = [...data].reverse().find((message) => message.conversation_id)?.conversation_id;
+      if (latestConversation) { conversation.current = latestConversation; localStorage.setItem("disastershield-conversation-id", latestConversation); }
+      setHistoryError(false);
+    }).catch(() => setHistoryError(true));
   }, [getToken]);
 
   const send = async (text = input) => {

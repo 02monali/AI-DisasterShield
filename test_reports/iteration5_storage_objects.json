@@ -1,0 +1,42 @@
+[
+  {
+    "id": "fd58e91a-e6fd-4dd5-b691-0182dd0b3e02",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/9e27ee3f-55a3-4169-bc5c-ea4e0cbc03ac.png",
+    "original_filename": "TEST_iteration4.png",
+    "content_type": "image/png",
+    "size": 102,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:16:16.798002+00:00"
+  },
+  {
+    "id": "f1392a08-3f9a-4a5a-a6c3-dcb6a8754bc9",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/6c704676-b473-41fc-a1f2-2df0c7703146.jpeg",
+    "original_filename": "TEST_iteration4.jpeg",
+    "content_type": "image/jpeg",
+    "size": 645,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:16:17.811620+00:00"
+  },
+  {
+    "id": "3002cb7d-20d6-44c6-89c0-c12c1617c3b5",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/b661f83c-7463-4db9-9700-44cbf1b17149.webp",
+    "original_filename": "TEST_iteration4.webp",
+    "content_type": "image/webp",
+    "size": 80,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:16:18.929928+00:00"
+  },
+  {
+    "id": "2e4ddb48-63ae-4b59-a409-68d404edfc5e",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/db37b6cd-cfe4-47a3-bda8-0dc22e337989.png",
+    "original_filename": "TEST_evidence.png",
+    "content_type": "image/png",
+    "size": 79,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:16:17.501011+00:00"
+  }
+]

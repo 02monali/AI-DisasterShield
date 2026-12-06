@@ -1,0 +1,95 @@
+{
+  "summary": "Verified the iteration_2 fixes against the public preview. Both saved backend suites pass after one Clerk network-timeout retry (28/28); added checks pass 6/7, exposing a truncated-JPEG validation gap (34/35 unique backend cases passing). Production build succeeds. Directory/profile recovery, coordinates/GPS confirmation, private map DTOs, Mongo readiness, real multilingual Terra streams, managed PNG upload/download, role/ownership restrictions, Mongo relationships, demo labels and five responsive viewport sizes pass. Desktop map occlusion remains on all three roles; overlapping admin actions bypass pending protection. No application code changed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/incidents",
+        "issue": "MEDIUM: malformed JPEG with intact headers still returns 201 and is stored. Generate a Pillow RGB 32x32 JPEG, remove its final 20 bytes, upload as image/jpeg. Image.load() raises 'image file is truncated (2 bytes not processed)', but verified_image_type only calls Image.verify(), which does not fully decode JPEG. Truncated PNG, severely malformed JPEG/WEBP and valid PNG upload/download checks pass. Reopen after verify and call bounded load() with truncation disabled; retain byte/pixel limits. Regression: test_fix_verification.py::test_malformed_images[JPEG_TRUNCATED]."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "AppShell map shortcut / shared map wrapper",
+        "issue": "Desktop shortcut still places layer controls under sticky UI on citizen, admin and rescue. At 1920x800, checkbox y=52.7 citizen, y=52.9 admin: elementFromPoint returns HEADER; rescue y=71.5 returns demo-strip DIV. scroll-margin-top:125px is on child .map-shell, but scrollIntoView targets parent #map whose computed margin remains 0px. Apply offset to the actual scroll target. Mobile 390/360 hit-tests pass, but desktop failure stopped the primary unforced toggle checks.",
+        "selector": "[data-testid='nav-map-link'], #map, [data-testid='map-layer-incidents-toggle']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "AdminCommandCenter concurrent mutation pending state",
+        "issue": "Each control disables individually, but starting an assignment while status PATCH remains pending re-enables that same row's status select. Reproduced with delayed/aborted routes on this run's TEST_ incident: status_initial_disabled=true, status_disabled_during_assign=false, assign_disabled=true. Single busyAction string is overwritten by the second operation, and either finally clears the other operation's pending state. Use independently tracked in-flight keys or disable all conflicting row controls. Single-action risk/role disable and rescue row disable pass.",
+        "selector": "[data-testid^='admin-triage-status-select-'], [data-testid^='admin-triage-assign-select-']",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Shelter capacity provenance",
+        "issues": ["LOW: every shelter card now says DEMO DATA and 'sample spaces', but NOT LIVE CAPACITY appears only in the section heading, not each card as explicitly requested. View-on-map accessible label/title and actual OSM pin target are correct."]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/backend/tests/test_production_readiness.py",
+    "/app/backend/tests/test_fix_verification.py",
+    "/app/backend/tests/test_rate_limit_verification.py",
+    "/app/test_reports/pytest/iteration3_regression.xml",
+    "/app/test_reports/pytest/iteration3_readiness.xml",
+    "/app/test_reports/pytest/iteration3_fixes.xml",
+    "/app/test_reports/pytest/iteration3_throttles.xml",
+    "/app/test_reports/pytest/iteration3_throttles_method.xml",
+    "/app/tests/iteration3_ui.py",
+    "/app/tests/iteration3_diagnostics.py",
+    "/app/tests/iteration3_prepare.py",
+    "/app/tests/iteration3_cleanup.py",
+    "/app/test_reports/iteration3_ui.json",
+    "/app/test_reports/iteration3_diagnostics.json",
+    "/app/test_reports/iteration3_cleanup.json"
+  ],
+  "action_items": [
+    "Fully decode bounded JPEG/PNG/WEBP content after verify; rerun malformed-JPEG and valid-image storage regressions.",
+    "Place sticky scroll offset on #map and verify all three roles with actual non-forced layer clicks.",
+    "Track independent pending mutations or disable conflicting row controls, including concurrent status/assignment requests.",
+    "Commit removal of tracked backend/tests/.private_auth.json; .gitignore alone does not untrack it. Reinstate .env ignore coverage and inspect history for previously committed secret material.",
+    "Complete JWT issuer/authorized-party validation review and supported storage object cleanup before production.",
+    "Put NOT LIVE CAPACITY directly on shelter cards if enforcing the requested per-card wording."
+  ],
+  "critical_code_review_comments": [
+    "SECRET HYGIENE: git ls-files still lists backend/tests/.private_auth.json despite the new ignore rule. This run revoked its API sessions and deleted the file; commit the deletion. backend/.env and frontend/.env are also untracked and not ignored: the 'Environment files' .gitignore section has no patterns. Do not accidentally commit them.",
+    "AUTH: clerk_auth.py:102-105 still verifies signature/time without issuer or authorized-party allowlisting. This is an unresolved production security review finding, not a demonstrated cross-origin exploit. Current role/ownership API matrix passes.",
+    "STORAGE CLEANUP: the saved backend fixture deletes file metadata without retaining object paths. Three objects uploaded during this run may remain in managed storage; no supported deletion method is exposed. Preserve exact paths in teardown artifacts and obtain supported deletion rather than guessing paths.",
+    "THROTTLING: configured limits are hardcoded, not environment-configurable. Real Mongo helper tests verified exact 20/600s incident, 30/300s AI and 60/60s download boundaries and separate identities; public download API verified allowed requests through count 60, 429 at 61, and isolation from rescue user. Incident/AI boundary stress was method-level to avoid creating 20 incidents or charging 30 AI generations. Normal authenticated reporting and multilingual AI calls passed before quota testing.",
+    "DEMO CLAIMS: inspected public and role pages contain no literal real-time prediction claim. Public hero still says 'Predict Early' despite a deterministic, nonpredictive rule engine; consider preparedness/assessment wording to avoid implying validated forecasting. Explicit demo disclaimers and nonforecast explanations otherwise remain visible."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_fix_verification.py",
+    "/app/backend/tests/test_rate_limit_verification.py",
+    "/app/tests/iteration3_ui.py",
+    "/app/tests/iteration3_diagnostics.py",
+    "/app/tests/iteration3_prepare.py",
+    "/app/tests/iteration3_cleanup.py",
+    "/app/test_reports/iteration_3.json",
+    "/app/test_reports/iteration3_ui.json",
+    "/app/test_reports/iteration3_diagnostics.json",
+    "/app/test_reports/iteration3_cleanup.json",
+    "/app/backend/tests/.private_auth.json (temporary file removed)"
+  ],
+  "success_rate": {
+    "backend": "97.1% (34/35 unique cases after isolated retry; both saved suites 28/28)",
+    "frontend": "80% (12/15 primary grouped checks after targeted AI retest; additional pending diagnostics found a concurrent-action defect)"
+  },
+  "flaky_tests": [
+    "Original citizen-other-report/evidence case: one Clerk token-refresh connection timeout in two attempts; isolated retry passed. No application HTTP failure occurred in the failing attempt.",
+    "Initial UI AI check compared localStorage before asynchronous history initialization completed. Targeted retest after history settled passed stable conversation identity and real SILVER-OTTER contextual recall after reload; not reported as an AI integration defect."
+  ],
+  "test_credentials": "Read /app/memory/test_credentials.md first. Used documented preview identities with Clerk backend sessions and fresh short-lived sign-in tickets; no secrets printed. All role ticket sign-ins and actual gateway sign-out passed. Password/new-device verification and new-account signup were not repeated in this iteration; see iteration_2 for earlier password challenge result.",
+  "seed_data_creation": "No seed/reset/migration executed. Created one UI TEST_ incident, one disposable TEST_ Mongo user, isolated TEST_ quota buckets, backend TEST_ reports/risks/evidence and own TEST_Iteration3 AI messages. Exact run-created database IDs were removed; UI report Mongo ownership/team/status was inspected before cleanup. Six own AI message IDs and disposable user/report deletion verified. API/browser test sessions revoked. Protected preview account passwords/roles and seeded reports were not changed. Three managed storage objects may remain because the pre-existing fixture discards storage paths.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use iteration3 files. Mandatory /users inline retry and /me retry/signout/public-overview recovery passed under deliberately injected network aborts. No production API is MOCKED; delayed/aborted mutation routes were test-only and did not modify seed users/reports. Actual GPT 5.6 Terra English/Hindi/Marathi and contextual reload streams passed, as did managed PNG bytes, protected evidence, 401/403/404 role matrix and Mongo persistence. No new backend 500s observed; error-log PNG stack traces predate this test run and reflect the earlier repaired fixture/catch issue. New JPEG gap is a genuine 201 acceptance defect. Public/role layouts had no document-level overflow at 1920x800,1024x768,768x1024,390x844,360x800; no exhaustive accessibility/visual contrast audit performed. Map diagnostics tested hit positions on desktop and mobile; mobile hit-tests passed, actual layer toggles after the shortcut remain unverified because primary groups stopped at desktop failure. Test-created credentials file is deleted; regenerate sessions for subsequent runs. Do not rerun prepare/cleanup with stale IDs. Citizen download bucket may return 429 until the next minute after throttle test; existing counters were not reset. Storage cleanup remains a limitation, not an upload/download outage.",
+  "rca of the issue": "JPEG: Pillow.verify is not a full JPEG decoder; reopening and load() rejects the same accepted payload. Reference: https://pillow.readthedocs.io/en/latest/reference/Image.html and Pillow issue 3012. Map: offset is on .map-shell while shortcut scrolls parent #map; desktop toolbar remains beneath header/demo strip. Pending: one shared busyAction is replaced by overlapping requests, prematurely re-enabling the first control. Credential tracking: ignore patterns do not affect previously tracked files."
+}

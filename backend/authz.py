@@ -1,6 +1,7 @@
+# ruff: noqa: B008
 import asyncio
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import requests
 from fastapi import Depends, HTTPException
@@ -56,7 +57,7 @@ def configure_authz(database):
         if member is None or not member.get("role"):
             identity = await asyncio.to_thread(fetch_clerk_identity, uid)
             role = initial_role(identity)
-            now = datetime.now(timezone.utc).isoformat()
+            now = datetime.now(UTC).isoformat()
             member = await database.users.find_one_and_update(
                 {"user_id": uid},
                 {"$setOnInsert": {"user_id": uid, "role": role, "email": identity["email"], "name": identity["name"], "created_at": now, "env": ENV}},

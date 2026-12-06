@@ -11,7 +11,7 @@ export const AppShell = ({ member, children, onMapClick }) => (
       <div className="ops-status" data-testid="system-operational-status"><i /> SYSTEM OPERATIONAL <span>• DEMO GRID</span></div>
       <nav className="desktop-nav" data-testid="dashboard-navigation">
         <NavLink data-testid="nav-dashboard-link" to={roleRoutes[member.role] || "/app"}><Gauge size={16} /> Dashboard</NavLink>
-        <button data-testid="nav-map-link" onClick={() => { onMapClick?.(); window.setTimeout(() => document.getElementById("map")?.scrollIntoView({ behavior: "smooth", block: "start" }), onMapClick ? 220 : 80); }}><MapPinned size={16} /> <span>Map</span></button>
+        <button data-testid="nav-map-link" aria-label="Open disaster operations map" onClick={() => { onMapClick?.(); window.setTimeout(() => document.getElementById("map")?.scrollIntoView({ behavior: "smooth", block: "start" }), onMapClick ? 220 : 80); }}><MapPinned size={16} /> <span>Map</span></button>
       </nav>
       <div className="header-actions">
         {member.role === "citizen" && <Link to="/report" className="emergency-button" data-testid="nav-quick-sos-btn"><AlertTriangle size={16} /> Report Emergency</Link>}
@@ -19,7 +19,7 @@ export const AppShell = ({ member, children, onMapClick }) => (
         <UserButton />
       </div>
     </header>
-    <div className="demo-strip" data-testid="demo-data-strip"><Radio size={14} /> DEMONSTRATION MODE: weather, risk stations, shelters and seeded incidents are clearly labelled sample records.</div>
+    <div className="demo-strip" data-testid="demo-data-strip"><Radio size={14} /> DEMO DATA: weather, risk stations, shelters, incidents, rescue teams and resources are simulated records—not live authority data.</div>
     <main className="dashboard-main">{children}</main>
   </div>
 );

@@ -1,0 +1,15 @@
+{
+  "password_state": {
+    "status": "needs_client_trust",
+    "path": "/sign-in/client-trust"
+  },
+  "map_hit": {
+    "y": 48.21875,
+    "hit": "<header class=\"command-header\" x-file-name=\"AppShell\" x-line-number=\"9\" x-column=\"4\" x-component=\"header\" x-id=\"AppShell_9_4\" x-dynamic=\"false\"><a class=\"brand\" data-testid=\"nav-brand-logo\" href=\"/app\" data-discover=\"true\"><span class=\"brand-mark\" x-file-name=\"AppShell\" x-line-number=\"10\" x-column=\"",
+    "same": false
+  },
+  "gateway_error": {
+    "text": "We could not load your access profile. Please sign out and try again.",
+    "controls": 0
+  }
+}

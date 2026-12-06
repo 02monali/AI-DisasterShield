@@ -1,0 +1,34 @@
+{
+  "persistence": [
+    {
+      "id": "DS-2026-5495AD",
+      "status": "resolved",
+      "reporter_matches": true,
+      "team": "TEAM-01",
+      "photo_owner_matches": true,
+      "storage_reference_present": true
+    }
+  ],
+  "deleted": {
+    "incidents": [
+      "DS-2026-5495AD"
+    ],
+    "risk_assessments": [
+      "RISK-956FA109"
+    ],
+    "chat_messages": [
+      "f45fa6b4-4d69-4251-952d-379e3cea82db",
+      "e7335d64-cd33-4b09-a6c4-c8c424e0b5a8"
+    ],
+    "files": [
+      "0df4d915-a05a-472e-8c1d-4e0a32bf9b56"
+    ]
+  },
+  "objects": [
+    {
+      "file_id": "0df4d915-a05a-472e-8c1d-4e0a32bf9b56",
+      "delete_status": 405
+    }
+  ],
+  "limitation": "The existing backend regression fixture deleted file metadata without retaining object paths; its three uploads may remain in managed storage. No unknown paths were guessed or deleted."
+}

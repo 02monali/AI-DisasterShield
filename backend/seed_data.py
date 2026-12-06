@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from risk_engine import calculate_risk
 
 
 async def seed_demo_data(db):
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     shelters = [
         {"id": "SH-PUNE-01", "name": "Shivajinagar Municipal Relief Centre", "address": "Congress House Road, Shivajinagar, Pune", "latitude": 18.5308, "longitude": 73.8475, "capacity": 320, "available_spaces": 188, "verified": True, "contact": "Use local authority directory", "data_origin": "sample", "updated_at": now},
         {"id": "SH-PUNE-02", "name": "Aundh Community Safe Haven", "address": "ITI Road, Aundh, Pune", "latitude": 18.5597, "longitude": 73.8073, "capacity": 220, "available_spaces": 94, "verified": True, "contact": "Use local authority directory", "data_origin": "sample", "updated_at": now},

@@ -4,7 +4,7 @@ import { Camera, Crosshair, MapPin, Send, X } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest, messageFromError } from "../lib/api";
 
-const initial = { disaster_type: "Flood", description: "", location_name: "", latitude: "18.5204", longitude: "73.8567", severity: "High" };
+const initial = { disaster_type: "Flood", description: "", location_name: "", latitude: "", longitude: "", severity: "High" };
 
 export const EmergencyReportForm = ({ onClose, onCreated }) => {
   const { getToken } = useAuth();
@@ -12,12 +12,16 @@ export const EmergencyReportForm = ({ onClose, onCreated }) => {
   const [photo, setPhoto] = useState(null);
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(null);
-  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const [coordinatesConfirmed, setCoordinatesConfirmed] = useState(false);
+  const set = (key, value) => {
+    if (key === "latitude" || key === "longitude") setCoordinatesConfirmed(false);
+    setForm((current) => ({ ...current, [key]: value }));
+  };
 
   const locate = () => {
     if (!navigator.geolocation) return toast.error("Location access is not supported by this browser.");
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => { set("latitude", coords.latitude.toFixed(6)); set("longitude", coords.longitude.toFixed(6)); toast.success("Coordinates added from this device."); },
+      ({ coords }) => { setForm((current) => ({ ...current, latitude: coords.latitude.toFixed(6), longitude: coords.longitude.toFixed(6) })); setCoordinatesConfirmed(true); toast.success("Device coordinates added and confirmed."); },
       () => toast.error("Location permission was not granted. Enter coordinates manually."),
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -25,6 +29,7 @@ export const EmergencyReportForm = ({ onClose, onCreated }) => {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!coordinatesConfirmed) return toast.error("Confirm that the coordinates match the reported location.");
     setLoading(true);
     try {
       const payload = new FormData();
@@ -63,6 +68,7 @@ export const EmergencyReportForm = ({ onClose, onCreated }) => {
         <label>Longitude<input data-testid="incident-lng-input" required type="number" step="any" min="-180" max="180" value={form.longitude} onChange={(e) => set("longitude", e.target.value)} /></label>
       </div>
       <button type="button" className="secondary-button full-button" data-testid="incident-autofill-geo-btn" onClick={locate}><Crosshair size={17} /> Use my device location</button>
+      <label className="coordinate-confirmation"><input data-testid="incident-coordinate-confirmation" type="checkbox" required checked={coordinatesConfirmed} onChange={(e) => setCoordinatesConfirmed(e.target.checked)} /> <span>I confirm these coordinates match the reported location.</span></label>
       <label className="file-zone" data-testid="incident-photo-zone"><Camera size={22} /><span>{photo ? photo.name : "Add incident photo (JPG, PNG or WEBP • max 8 MB)"}</span><input data-testid="incident-photo-upload-input" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} /></label>
       <button className="primary-button full-button" data-testid="incident-submit-btn" disabled={loading}>{loading ? <><span className="loader small" /> Submitting securely…</> : <><Send size={17} /> Submit incident report</>}</button>
       <p className="safety-note" data-testid="report-safety-note">Do not put yourself at risk to collect details or photos. This report is not a rescue dispatch confirmation.</p>

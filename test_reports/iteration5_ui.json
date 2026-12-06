@@ -1,0 +1,10 @@
+{
+  "passed": [
+    "Public health operational and ready",
+    "Landing data, disclaimer, navigation and layout 1920x1080",
+    "Landing data, disclaimer, navigation and layout 390x844",
+    "No browser page errors"
+  ],
+  "failed": [],
+  "page_errors": []
+}

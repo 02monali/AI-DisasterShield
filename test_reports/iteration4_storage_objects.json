@@ -1,0 +1,112 @@
+[
+  {
+    "id": "566496ed-0427-48d1-8af0-8a645443a821",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/4a901799-f1ce-471c-8665-de151550c81b.png",
+    "original_filename": "TEST_evidence.png",
+    "content_type": "image/png",
+    "size": 79,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:10:32.424240+00:00"
+  },
+  {
+    "id": "5d9b6907-9bd4-40f7-a7a9-e59a72b5d348",
+    "owner_id": "user_3N5tCOrwZc4ZM1qG3q9MrWNVeBR",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCOrwZc4ZM1qG3q9MrWNVeBR/8bc6508a-1221-4240-8580-d8ec6440335a.png",
+    "original_filename": "TEST_admin.png",
+    "content_type": "image/png",
+    "size": 79,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:10:38.961263+00:00"
+  },
+  {
+    "id": "da2a44dc-2778-4561-a676-aa3b7ad52440",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/a421d290-546a-4f08-9cba-1635cfea3919.png",
+    "original_filename": "TEST_iteration4.png",
+    "content_type": "image/png",
+    "size": 102,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:11:03.400793+00:00"
+  },
+  {
+    "id": "245aef36-0917-4f4b-8700-27544f6b9b1c",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/6fbe8e12-e447-4fcb-8a45-f93ea527a1d9.jpeg",
+    "original_filename": "TEST_iteration4.jpeg",
+    "content_type": "image/jpeg",
+    "size": 645,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:11:04.436210+00:00"
+  },
+  {
+    "id": "fa8cf81f-89ba-407b-b3e9-e7df4ff2ece2",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/30aa5061-066d-43c0-9ee5-79c8cc71f9ed.webp",
+    "original_filename": "TEST_iteration4.webp",
+    "content_type": "image/webp",
+    "size": 80,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:11:05.540174+00:00"
+  },
+  {
+    "id": "7fff4c71-dcfe-470e-89f4-a50ff6c006c9",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/b34034f4-9382-45c6-9e23-219688fad63c.png",
+    "original_filename": "TEST_iteration4.png",
+    "content_type": "image/png",
+    "size": 102,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:14:55.672144+00:00"
+  },
+  {
+    "id": "63c62f57-3532-4fba-ab17-0b93b14ef4b6",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/8fd8f0cc-3b96-41ca-ad40-41216983a418.jpeg",
+    "original_filename": "TEST_iteration4.jpeg",
+    "content_type": "image/jpeg",
+    "size": 645,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:14:56.760928+00:00"
+  },
+  {
+    "id": "3293a794-eb99-41cd-9dda-4583f609d7a5",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/e52db2b7-3491-47b3-bd5e-ca7f3e165784.webp",
+    "original_filename": "TEST_iteration4.webp",
+    "content_type": "image/webp",
+    "size": 80,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:14:57.825622+00:00"
+  },
+  {
+    "id": "d1667da7-78a2-4393-83b3-38f3f79a7000",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/58d57e18-15d6-4c0d-bfa2-4ee22d42ca37.png",
+    "original_filename": "TEST_iteration4.png",
+    "content_type": "image/png",
+    "size": 102,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:15:25.116503+00:00"
+  },
+  {
+    "id": "bcb1e112-4e39-42e0-b831-74ae7504d988",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/fb936604-47db-4eb9-a607-357cd845dc74.jpeg",
+    "original_filename": "TEST_iteration4.jpeg",
+    "content_type": "image/jpeg",
+    "size": 645,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:15:26.161678+00:00"
+  },
+  {
+    "id": "eec9affa-f0bf-4afb-8f0d-933ab5ddbdd1",
+    "owner_id": "user_3N5tCTOfIctgP2aIT6vgzL43qqJ",
+    "storage_path": "ai-disastershield/uploads/user_3N5tCTOfIctgP2aIT6vgzL43qqJ/4d046b47-71c7-4a42-983c-8fcc5790c938.webp",
+    "original_filename": "TEST_iteration4.webp",
+    "content_type": "image/webp",
+    "size": 80,
+    "is_deleted": false,
+    "created_at": "2026-12-06T10:15:27.167401+00:00"
+  }
+]

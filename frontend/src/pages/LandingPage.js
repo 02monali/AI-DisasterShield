@@ -34,7 +34,7 @@ export default function LandingPage() {
             <h1 data-testid="hero-title">Predict Early.<br /><em>Respond Faster.</em><br />Save Lives.</h1>
             <p data-testid="hero-description">A unified disaster command platform for citizens, rescue teams and authorities—combining transparent risk assessment, field reporting and coordinated response.</p>
             <div className="hero-actions"><Link className="emergency-button large" data-testid="hero-report-emergency-link" to="/report"><Siren size={18} /> Report Emergency</Link><Link className="secondary-button large" data-testid="hero-command-center-link" to="/app">Explore command centre <ArrowRight size={18} /></Link></div>
-            <p className="hero-safety" data-testid="hero-safety-message">For immediate danger, use emergency services published by your local authority.</p>
+            <p className="hero-safety" data-testid="hero-safety-message">Explainable DEMO risk assessment—not a real-time prediction service. For immediate danger, use emergency services published by your local authority.</p>
           </div>
           <div className="hero-telemetry" data-testid="hero-telemetry-panel"><div><CloudRain /><span>DEMO RAINFALL</span><b>82 mm</b></div><div><Waves /><span>ACTIVE REPORTS</span><b>{overview?.incidents?.filter((i) => i.status !== "resolved").length ?? "—"}</b></div><div><Activity /><span>GRID STATUS</span><b>READY</b></div></div>
         </section>

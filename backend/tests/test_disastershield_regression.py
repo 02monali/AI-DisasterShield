@@ -1,7 +1,6 @@
 """Public API, role authorization, incident evidence, risk, and real multilingual assistant regression."""
 import base64
 import json
-import os
 import uuid
 from pathlib import Path
 
@@ -15,7 +14,7 @@ CONF = dotenv_values('/app/backend/.env')
 BASE_URL = FRONT['REACT_APP_BACKEND_URL'].rstrip('/')
 AUTH_FILE = Path('/app/backend/tests/.private_auth.json')
 ACCOUNTS = {role: f'{role}+clerk_test@disastershield.dev' for role in ('admin', 'citizen', 'rescue')}
-PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1cAAAAASUVORK5CYII=')
+PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNk+PCfgYGBiYGBgYGBAQAWXwHzTCBuQwAAAABJRU5ErkJggg==')
 
 
 def prepare_auth():
@@ -61,6 +60,14 @@ def records(auth):
     yield created
     client = MongoClient(CONF['MONGO_URL'])
     database = client[CONF['DB_NAME']]
+    # Retain exact uploaded object paths before removing this run's metadata.
+    artifact = Path('/app/test_reports/iteration4_storage_objects.json')
+    uploaded = json.loads(artifact.read_text()) if artifact.exists() else []
+    for file_id in created['files']:
+        document = database.files.find_one({'id': file_id}, {'_id': 0})
+        if document and not any(item['id'] == file_id for item in uploaded):
+            uploaded.append(document)
+    artifact.write_text(json.dumps(uploaded, indent=2))
     for collection, ids in created.items():
         for record_id in ids:
             database[collection].delete_one({'id': record_id})

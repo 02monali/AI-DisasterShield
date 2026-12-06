@@ -45,6 +45,14 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - GPT 5.6 Terra streaming guidance and persistent per-user chat history in English, Hindi and Marathi.
 - Recoverable wrong-role/network errors, mobile Map shortcut, strict whitespace/image validation and consistent risk arithmetic.
 
+## Quality & Production-Readiness Pass — 2026-12-06
+- Completed full regression across public, Citizen, Rescue Team and Administrator experiences.
+- Added bounded full PNG/JPEG/WEBP decoding, explicit coordinate confirmation, privacy-safe map DTOs and Mongo-backed request throttles.
+- Added database-aware health readiness, contextual AI history across reloads and duplicate-action prevention.
+- Added complete DEMO DATA provenance for weather, risks, shelters/capacity, incidents, rescue teams and inventory.
+- Improved sticky map navigation, mobile triage affordance, gateway/directory recovery and pending action feedback.
+- Final independent verification: **37/37 backend tests, 15/15 browser groups and production build passed**.
+
 ## API Surface
 ### Public
 - `GET /api/health`
@@ -84,12 +92,17 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - Confirmed 401 anonymous denial, 403 wrong-role denial and 404 unrelated-record concealment.
 - Confirmed real GPT 5.6 Terra streaming and persistence in English, Hindi and Marathi.
 - Confirmed desktop and 390px mobile layouts, mobile Map access, invalid-input recovery and recoverable wrong-role UI.
+- Final quality report: `/app/memory/QUALITY_REPORT.md`.
+- Final machine report: `/app/test_reports/iteration_4.json` with no backend, frontend, integration or design defects.
+- Post-lint report: `/app/test_reports/iteration_5.json` confirms Ruff, 19/19 focused backend checks, 4/4 browser checks and the production build pass.
 
 ## Remaining Limitations
 - Weather records are demonstration data by design and must not be presented as live observations.
 - Risk assessments are transparent weighted rules, not trained predictive ML forecasts.
 - Shelter/rescue records are realistic demonstration records until connected to an authoritative operational source.
 - Clerk can request a new-device email verification challenge during preview password automation; this is expected managed-auth behavior.
+- Formal security sign-off still requires an explicit Clerk JWT issuer/authorized-party allowlist review.
+- Managed object storage currently has no supported delete operation; exact retained test-object paths are documented for supported cleanup.
 
 ## Prioritized Backlog
 ### P0 — Before operational field use

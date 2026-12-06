@@ -1,10 +1,12 @@
+# ruff: noqa: B008, BLE001, I001
 import asyncio
+import io
 import json
 import logging
 import os
 import uuid
 from contextlib import suppress
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -16,18 +18,19 @@ from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMe
 from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, Field
-from pymongo import ASCENDING, DESCENDING, IndexModel
+from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel, Field, field_validator
+from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from starlette.middleware.cors import CORSMiddleware
 
 try:
-    from backend.authz import ENV, IN_ENV, ROLES, RANK, configure_authz, effective_role
+    from backend.authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
     from backend.clerk_auth import clerk_router
     from backend.risk_engine import calculate_risk
     from backend.seed_data import seed_demo_data
     from backend.storage_service import get_object, init_storage, put_object
 except ModuleNotFoundError:
-    from authz import ENV, IN_ENV, ROLES, RANK, configure_authz, effective_role
+    from authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
     from clerk_auth import clerk_router
     from risk_engine import calculate_risk
     from seed_data import seed_demo_data
@@ -52,6 +55,22 @@ INDEXES = {
     "emergency_resources": [IndexModel([("id", ASCENDING)], unique=True, name="resource_id_unique")],
     "files": [IndexModel([("id", ASCENDING)], unique=True, name="file_id_unique"), IndexModel([("owner_id", ASCENDING)], name="file_owner")],
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="chat_user_created")],
+    "rate_limits": [IndexModel([("id", ASCENDING)], unique=True, name="rate_limit_id_unique"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="rate_limit_expiry")],
+}
+
+MAX_UPLOAD_BYTES = 8 * 1024 * 1024
+MAX_IMAGE_PIXELS = 25_000_000
+INCIDENT_MAP_PROJECTION = {
+    "_id": 0,
+    "id": 1,
+    "disaster_type": 1,
+    "location_name": 1,
+    "latitude": 1,
+    "longitude": 1,
+    "severity": 1,
+    "status": 1,
+    "verified": 1,
+    "data_origin": 1,
 }
 
 
@@ -64,6 +83,14 @@ class RiskInput(BaseModel):
     terrain_risk: float = Field(ge=0, le=1)
     drainage_saturation: float = Field(ge=0, le=1)
     historical_incidents: int = Field(ge=0, le=1000)
+
+    @field_validator("location")
+    @classmethod
+    def validate_location(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Location must contain meaningful text")
+        return value
 
 
 class IncidentStatusIn(BaseModel):
@@ -85,17 +112,47 @@ class ChatIn(BaseModel):
 
 
 def utc_now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def verified_image_type(data: bytes) -> str | None:
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if len(data) >= 4 and data[:3] == b"\xff\xd8\xff" and data[-2:] == b"\xff\xd9":
-        return "image/jpeg"
-    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+    format_to_mime = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
+    try:
+        with Image.open(io.BytesIO(data)) as image:
+            if image.width < 1 or image.height < 1 or image.width * image.height > MAX_IMAGE_PIXELS:
+                return None
+            image_format = image.format
+            image.verify()
+        with Image.open(io.BytesIO(data)) as decoded:
+            if decoded.format != image_format or decoded.width * decoded.height > MAX_IMAGE_PIXELS:
+                return None
+            decoded.load()
+        return format_to_mime.get(image_format)
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        return None
+
+
+async def enforce_rate_limit(user_id: str, action: str, limit: int, window_seconds: int) -> None:
+    now = datetime.now(UTC)
+    bucket = int(now.timestamp()) // window_seconds
+    key = f"{user_id}:{action}:{bucket}"
+    record = await db.rate_limits.find_one_and_update(
+        {"id": key},
+        {
+            "$inc": {"count": 1},
+            "$setOnInsert": {
+                "id": key,
+                "user_id": user_id,
+                "action": action,
+                "expires_at": now + timedelta(seconds=window_seconds * 2),
+            },
+        },
+        upsert=True,
+        projection={"_id": 0},
+        return_document=ReturnDocument.AFTER,
+    )
+    if record["count"] > limit:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait before trying again.", headers={"Retry-After": str(window_seconds)})
 
 
 async def ensure_indexes():
@@ -109,7 +166,15 @@ async def ensure_indexes():
 
 @api_router.get("/health")
 async def health():
-    return {"status": "operational", "service": "AI DisasterShield"}
+    try:
+        await db.command("ping")
+    except Exception:
+        raise HTTPException(status_code=503, detail="Database readiness check failed")
+    return {
+        "status": "operational",
+        "service": "AI DisasterShield",
+        "checks": {"database": "ready", "authentication": "configured" if os.environ.get("CLERK_SECRET_KEY") else "unavailable"},
+    }
 
 
 @api_router.get("/public/overview")
@@ -130,7 +195,7 @@ async def citizen_dashboard(member: dict = Depends(require_role("citizen", "admi
     weather = await db.weather_records.find_one({"id": "WX-PUNE-01"}, {"_id": 0})
     shelters = await db.shelters.find({}, {"_id": 0}).limit(5).to_list(5)
     own_reports = await db.incidents.find({"reporter_id": member["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(25)
-    nearby = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}]}, {"_id": 0, "reporter_id": 0}).sort("created_at", -1).limit(8).to_list(8)
+    nearby = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}]}, INCIDENT_MAP_PROJECTION).sort("created_at", -1).limit(8).to_list(8)
     return {"risk": risk, "weather": weather, "shelters": shelters, "my_reports": own_reports, "nearby_incidents": nearby}
 
 
@@ -161,7 +226,7 @@ async def rescue_dashboard(member: dict = Depends(require_role("rescue", "admini
 
 @api_router.get("/map-data")
 async def map_data(member: dict = Depends(current_member)):
-    incidents = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}, {"reporter_id": member["user_id"]}]}, {"_id": 0, "reporter_id": 0}).to_list(250)
+    incidents = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}, {"reporter_id": member["user_id"]}]}, INCIDENT_MAP_PROJECTION).to_list(250)
     shelters = await db.shelters.find({}, {"_id": 0}).to_list(100)
     risks = await db.risk_assessments.find({}, {"_id": 0}).to_list(100)
     return {"incidents": incidents, "shelters": shelters, "risks": risks}
@@ -178,6 +243,7 @@ async def create_incident(
     photo: UploadFile | None = File(default=None),
     member: dict = Depends(current_member),
 ):
+    await enforce_rate_limit(member["user_id"], "incident:create", limit=20, window_seconds=600)
     description = description.strip()
     location_name = location_name.strip()
     if len(description) < 10 or len(location_name) < 2:
@@ -190,8 +256,8 @@ async def create_incident(
         allowed_mimes = {"image/jpeg", "image/png", "image/webp"}
         if photo.content_type not in allowed_mimes:
             raise HTTPException(status_code=422, detail="Photo must be JPG, PNG or WEBP")
-        data = await photo.read()
-        if len(data) > 8 * 1024 * 1024:
+        data = await photo.read(MAX_UPLOAD_BYTES + 1)
+        if len(data) > MAX_UPLOAD_BYTES:
             raise HTTPException(status_code=413, detail="Photo must be smaller than 8 MB")
         detected_type = verified_image_type(data)
         if not detected_type or detected_type != photo.content_type:
@@ -204,7 +270,7 @@ async def create_incident(
         photo_id = str(uuid.uuid4())
         file_doc = {"id": photo_id, "owner_id": member["user_id"], "storage_path": stored["path"], "original_filename": photo.filename, "content_type": photo.content_type, "size": stored.get("size", len(data)), "is_deleted": False, "created_at": utc_now()}
         await db.files.insert_one(file_doc)
-    incident_id = f"DS-{datetime.now(timezone.utc).year}-{uuid.uuid4().hex[:6].upper()}"
+    incident_id = f"DS-{datetime.now(UTC).year}-{uuid.uuid4().hex[:6].upper()}"
     incident = {"id": incident_id, "disaster_type": disaster_type, "description": description, "location_name": location_name, "latitude": latitude, "longitude": longitude, "severity": severity, "status": "reported", "verified": False, "reporter_id": member["user_id"], "reporter_name": member.get("name"), "assigned_team_id": None, "photo_id": photo_id, "created_at": utc_now(), "updated_at": utc_now(), "data_origin": "user_report"}
     await db.incidents.insert_one(incident)
     incident.pop("_id", None)
@@ -252,6 +318,7 @@ async def assign_incident(incident_id: str, body: AssignmentIn, member: dict = D
 
 @api_router.get("/files/{file_id}/download")
 async def download_file(file_id: str, member: dict = Depends(current_member)):
+    await enforce_rate_limit(member["user_id"], "file:download", limit=60, window_seconds=60)
     record = await db.files.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
     if not record:
         raise HTTPException(status_code=404, detail="File not found")
@@ -308,6 +375,7 @@ async def assistant_history(limit: int = Query(30, ge=1, le=100), member: dict =
 
 @api_router.post("/assistant/chat")
 async def assistant_chat(body: ChatIn, member: dict = Depends(current_member)):
+    await enforce_rate_limit(member["user_id"], "assistant:chat", limit=30, window_seconds=300)
     history = await db.chat_messages.find({"user_id": member["user_id"], "conversation_id": body.conversation_id}, {"_id": 0}).sort("created_at", -1).limit(8).to_list(8)
     history.reverse()
     language_name = {"en": "English", "hi": "Hindi", "mr": "Marathi"}[body.language]

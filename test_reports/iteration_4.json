@@ -1,0 +1,66 @@
+{
+  "summary": "Final targeted verification passed against the public preview: 37/37 backend tests (20 regression, 8 readiness, 5 fix verification, 4 additional image cases), 15/15 grouped browser checks, and a successful production frontend build. All iteration_3 functional defects are resolved. No application code changed. Remaining production caveats are tracked credential-file deletion, supported storage cleanup, and the previously identified JWT validation review.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/backend/tests/test_production_readiness.py",
+    "/app/backend/tests/test_fix_verification.py",
+    "/app/backend/tests/test_final_image_formats.py",
+    "/app/test_reports/pytest/iteration4_regression.xml",
+    "/app/test_reports/pytest/iteration4_readiness_fixes.xml",
+    "/app/tests/iteration4_ui.py",
+    "/app/tests/iteration4_support.py",
+    "/app/test_reports/iteration4_ui.json",
+    "/app/test_reports/iteration4_cleanup.json",
+    "/app/test_reports/iteration4_storage_objects.json",
+    "/app/test_reports/iteration4_build.log"
+  ],
+  "action_items": [
+    "Commit the deletion of backend/tests/.private_auth.json: it is absent on disk after cleanup but remains tracked in the git index (git status reports D). Ignore rules alone do not untrack it; review history for exposed session material.",
+    "Use a supported object-storage deletion procedure for the five exact test objects retained in iteration4_storage_objects.json. Their Mongo file metadata and incident references are verified absent; no unsupported object deletion was attempted.",
+    "Before a production security sign-off, complete the existing issuer/authorized-party allowlist review in clerk_auth.py; this targeted run does not establish protection against foreign-issuer/authorized-party tokens."
+  ],
+  "critical_code_review_comments": [
+    "PASS image decoder: bounded Image.verify followed by reopening and decoded.load rejects the Pillow 32x32 JPEG minus its final 20 bytes with 422. Generated truncated PNG, malformed WEBP, severe JPEG truncation and fake PNG also return 422, not 201/500. Valid decoded PNG/JPEG/WEBP each return 201, persist, and download byte-for-byte from actual managed object storage.",
+    "PASS actual scroll target: #map has the sticky offset. All three roles pass at 1920x800, 390x844 and 360x800; map top remains below the demo strip. All three layer checkboxes are visible, hit-testable, and toggle off/on using normal non-forced clicks in every role/viewport combination.",
+    "PASS independent pending keys: normal status or assignment changes disable both controls for the same TEST_ row. Synthetic same-frame overlapping changes start both delayed requests; aborting status first or assignment first leaves both controls disabled until the second abort finishes. These are test-only network interceptions, not production mocks.",
+    "PASS provenance: all three shelter cards visibly contain exactly 'DEMO DATA • NOT LIVE CAPACITY'. The public hero explicitly says its DEMO risk assessment is not a real-time prediction service. Dark tactical layout is preserved and tested role viewports have no document-level horizontal overflow.",
+    "PASS ignore patterns and cleanup: git check-ignore --no-index confirms backend/.env, frontend/.env and backend/tests/.private_auth.json match ignore rules. Neither .env is tracked. The private auth file was initially present and tracked from the prior self-check; cleanup removed it, but its git deletion still needs committing.",
+    "UNRESOLVED existing auth review: clerk_auth.py:102-105 verifies JWT signature/time without an explicit issuer or authorized-party allowlist. Real role/ownership restrictions pass; no exploit was attempted or demonstrated.",
+    "UNRESOLVED cleanup limitation: storage_service exposes init/put/get but no supported delete operation. Five real test upload objects remain, with exact paths preserved. This is a cleanup/lifecycle limitation, not an upload/download integration outage.",
+    "Production build compiled successfully. Only a nonblocking Node fs.F_OK deprecation warning was emitted. No browser page errors or application error logs matching this run's time window were found."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/backend/tests/test_final_image_formats.py",
+    "/app/tests/iteration4_ui.py",
+    "/app/tests/iteration4_support.py",
+    "/app/test_reports/iteration_4.json",
+    "/app/test_reports/iteration4_ui.json",
+    "/app/test_reports/iteration4_cleanup.json",
+    "/app/test_reports/iteration4_storage_objects.json",
+    "/app/test_reports/iteration4_build.log",
+    "/app/test_reports/pytest/iteration4_regression.xml",
+    "/app/test_reports/pytest/iteration4_readiness_fixes.xml",
+    "/app/backend/tests/.private_auth.json (temporary file removed)"
+  ],
+  "success_rate": {
+    "backend": "100% (37/37, zero skips or retries)",
+    "frontend": "100% (15/15 grouped checks; nine role/viewport map combinations)"
+  },
+  "flaky_tests": [],
+  "test_credentials": "Read /app/memory/test_credentials.md before authentication. Used documented isolated preview accounts with fresh Clerk sessions and short-lived sign-in tickets; no passwords/tokens logged. All nine exact known sessions (three prior self-check, three API, three browser) were revoked, and GET verification confirms revoked state. Password challenge/sign-up were not repeated.",
+  "seed_data_creation": "No seed/reset/migration executed. Existing pytest fixtures created and removed only their own TEST_ reports, risk assessments, disposable user and real Terra chat messages by exact IDs. One additional TEST_ UI incident was created and its deletion verified. Protected accounts and seeded records were not modified. Five uploaded object metadata records and all incident references are verified absent; actual storage objects remain pending supported cleanup.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All requested functional fixes pass. Regression and readiness/fix suites ran in two foreground pytest invocations; actual English/Hindi/Marathi Terra streams, history persistence, RBAC, report persistence and managed evidence round trips pass without mocks. Browser pending tests deliberately delayed/aborted only this run's TEST_ incident mutations; normal map clicks were never forced. UI history/reload and password-based sign-in were not expanded beyond the requested smoke scope. No production API or integration was MOCKED. Recreate auth for future runs: the private file is absent and all nine known sessions are revoked. Five exact object paths are retained for supported cleanup. Git still tracks the now-deleted auth file until deletion is committed. Prior JWT allowlist review remains open; functional success is not an unconditional production security certification.",
+  "rca of the issue": "All reproduced iteration_3 functional causes are fixed: full image decoding closes Pillow.verify's truncated-JPEG gap; scroll margin now belongs to #map rather than only its child; independent Set keys and row-wide disable prevent overlapping admin mutations from prematurely re-enabling controls. Remaining git hygiene caveat is expected git behavior: ignore patterns do not affect a tracked file until its deletion/removal from the index is committed. Storage object retention persists because the application has no exposed supported deletion lifecycle."
+}

@@ -83,7 +83,7 @@ async def clerk_proxy(path: str, request: Request):
         return Response(status_code=502)
     response = Response(content=upstream.content, status_code=upstream.status_code)
     raw = upstream.raw.headers
-    for name in {n.lower() for n in raw.keys()} - _HOP_HEADERS:
+    for name in {n.lower() for n in raw} - _HOP_HEADERS:
         for value in raw.getlist(name):
             response.raw_headers.append((name.encode(), value.encode()))
     return response

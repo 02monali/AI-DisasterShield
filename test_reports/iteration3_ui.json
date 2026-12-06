@@ -1,0 +1,41 @@
+{
+  "passed": [
+    "Public labels and five viewport sizes",
+    "citizen ticket authentication",
+    "Citizen five viewport sizes",
+    "Shelter demo labels and View on map target",
+    "Empty coordinates, explicit confirmation, GPS reset, report create and reload",
+    "admin ticket authentication",
+    "Injected users failure inline error and successful retry",
+    "Admin tabs five viewport sizes and mobile triage swipe hint",
+    "rescue ticket authentication",
+    "Rescue per-section/card demonstration labels and five viewport sizes",
+    "Injected profile failure retry, overview and actual sign-out recovery"
+  ],
+  "failed": [
+    {
+      "test": "Citizen map sticky offset, hit test and unforced toggles desktop/mobile",
+      "error": "incidents not hit-testable at 1920px"
+    },
+    {
+      "test": "Real AI conversation context persists across reload",
+      "error": ""
+    },
+    {
+      "test": "Admin map sticky offset, hit test and unforced toggles desktop/mobile",
+      "error": "incidents not hit-testable at 1920px"
+    },
+    {
+      "test": "Rescue map sticky offset, hit test and unforced toggles desktop/mobile",
+      "error": "incidents not hit-testable at 1920px"
+    }
+  ],
+  "observations": [],
+  "created": {
+    "incidents": [
+      "DS-2026-235DDD"
+    ],
+    "risk_assessments": [],
+    "chat_messages": []
+  }
+}

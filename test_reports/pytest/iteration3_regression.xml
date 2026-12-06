@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="20" time="111.157" timestamp="2026-12-06T09:59:36.499565+00:00" hostname="agent-env-4a06080b-044c-49e2-9d2c-d1d906261ec9"><testcase classname="tests.test_disastershield_regression" name="test_health" time="0.229" /><testcase classname="tests.test_disastershield_regression" name="test_public_overview" time="0.128" /><testcase classname="tests.test_disastershield_regression" name="test_anonymous_protected" time="0.117" /><testcase classname="tests.test_disastershield_regression" name="test_role_dashboards" time="1.769" /><testcase classname="tests.test_disastershield_regression" name="test_citizen_forbidden_admin" time="0.277" /><testcase classname="tests.test_disastershield_regression" name="test_upload_read_persistence" time="1.265" /><testcase classname="tests.test_disastershield_regression" name="test_unrelated_incident_and_evidence_hidden" time="0.553" /><testcase classname="tests.test_disastershield_regression" name="test_rescue_unassigned_update_hidden" time="0.261" /><testcase classname="tests.test_disastershield_regression" name="test_admin_status_assignment_rescue_persistence" time="2.612" /><testcase classname="tests.test_disastershield_regression" name="test_citizen_cannot_update" time="0.274" /><testcase classname="tests.test_disastershield_regression" name="test_map_and_users" time="0.547" /><testcase classname="tests.test_disastershield_regression" name="test_risk_assessment_persistence" time="0.664" /><testcase classname="tests.test_disastershield_regression" name="test_invalid_input" time="0.258" /><testcase classname="tests.test_disastershield_regression" name="test_citizen_other_report_and_evidence_hidden" time="60.038"><failure message="requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='api.clerk.com', port=443): Max retries exceeded with url: /v1/sessions/sess_3N5yBJ4g9ByiGLQNW4MeoQ9INWW/tokens (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='api.clerk.com', port=443) at 0xffa0f29ba690&gt;, 'Connection to api.clerk.com timed out. (connect timeout=30)'))">/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:239: in _new_conn
+    sock = connection.create_connection(
+/root/.venv/lib/python3.11/site-packages/urllib3/util/connection.py:85: in create_connection
+    raise err
+/root/.venv/lib/python3.11/site-packages/urllib3/util/connection.py:73: in create_connection
+    sock.connect(sa)
+E   TimeoutError: timed out
+
+The above exception was the direct cause of the following exception:
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:793: in urlopen
+    response = self._make_request(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:494: in _make_request
+    raise new_e
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:470: in _make_request
+    self._validate_conn(conn)
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:1125: in _validate_conn
+    conn.connect()
+/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:827: in connect
+    self.sock = sock = self._new_conn()
+                       ^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/urllib3/connection.py:248: in _new_conn
+    raise ConnectTimeoutError(
+E   urllib3.exceptions.ConnectTimeoutError: (&lt;HTTPSConnection(host='api.clerk.com', port=443) at 0xffa0f29ba690&gt;, 'Connection to api.clerk.com timed out. (connect timeout=30)')
+
+The above exception was the direct cause of the following exception:
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:696: in send
+    resp = conn.urlopen(
+/root/.venv/lib/python3.11/site-packages/urllib3/connectionpool.py:847: in urlopen
+    retries = retries.increment(
+/root/.venv/lib/python3.11/site-packages/urllib3/util/retry.py:555: in increment
+    raise MaxRetryError(_pool, url, reason) from reason  # type: ignore[arg-type]
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   urllib3.exceptions.MaxRetryError: HTTPSConnectionPool(host='api.clerk.com', port=443): Max retries exceeded with url: /v1/sessions/sess_3N5yBJ4g9ByiGLQNW4MeoQ9INWW/tokens (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='api.clerk.com', port=443) at 0xffa0f29ba690&gt;, 'Connection to api.clerk.com timed out. (connect timeout=30)'))
+
+During handling of the above exception, another exception occurred:
+backend/tests/test_disastershield_regression.py:185: in test_citizen_other_report_and_evidence_hidden
+    r = api(auth, 'admin', 'POST', '/incidents', data={'disaster_type': 'Other', 'description': 'TEST_Administrator owned regression incident', 'location_name': 'TEST_Other owner', 'latitude': 18.52, 'longitude': 73.85, 'severity': 'Low'}, files={'photo': ('TEST_admin.png', PNG, 'image/png')})
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+backend/tests/test_disastershield_regression.py:52: in api
+    refresh = requests.post(f"https://api.clerk.com/v1/sessions/{auth[role]['sid']}/tokens", headers={'Authorization': f"Bearer {CONF['CLERK_SECRET_KEY']}"}, json={}, timeout=30)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/api.py:134: in post
+    return request("post", url, data=data, json=json, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/api.py:71: in request
+    return session.request(method=method, url=url, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:651: in request
+    resp = self.send(prep, **send_kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/sessions.py:784: in send
+    r = adapter.send(request, **kwargs)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/requests/adapters.py:717: in send
+    raise ConnectTimeout(e, request=request)
+E   requests.exceptions.ConnectTimeout: HTTPSConnectionPool(host='api.clerk.com', port=443): Max retries exceeded with url: /v1/sessions/sess_3N5yBJ4g9ByiGLQNW4MeoQ9INWW/tokens (Caused by ConnectTimeoutError(&lt;HTTPSConnection(host='api.clerk.com', port=443) at 0xffa0f29ba690&gt;, 'Connection to api.clerk.com timed out. (connect timeout=30)'))</failure></testcase><testcase classname="tests.test_disastershield_regression" name="test_invalid_image_bytes_rejected" time="30.643" /><testcase classname="tests.test_disastershield_regression" name="test_whitespace_report_rejected" time="0.336" /><testcase classname="tests.test_disastershield_regression" name="test_risk_factor_contributions_match_score" time="0.001" /><testcase classname="tests.test_disastershield_regression" name="test_real_multilingual_assistant[en-TEST_ Give two short flood safety tips.]" time="1.712" /><testcase classname="tests.test_disastershield_regression" name="test_real_multilingual_assistant[hi-TEST_ \u092c\u093e\u0922\u093c \u0938\u0941\u0930\u0915\u094d\u0937\u093e \u0915\u0947 \u0926\u094b \u091b\u094b\u091f\u0947 \u0938\u0941\u091d\u093e\u0935 \u0926\u0947\u0902\u0964]" time="3.688" /><testcase classname="tests.test_disastershield_regression" name="test_real_multilingual_assistant[mr-TEST_ \u092a\u0941\u0930\u093e\u092a\u093e\u0938\u0942\u0928 \u0938\u0941\u0930\u0915\u094d\u0937\u093f\u0924 \u0930\u093e\u0939\u0923\u094d\u092f\u093e\u0938\u093e\u0920\u0940 \u0926\u094b\u0928 \u091b\u094b\u091f\u094d\u092f\u093e \u0938\u0942\u091a\u0928\u093e \u0926\u094d\u092f\u093e.]" time="4.814" /></testsuite></testsuites>
