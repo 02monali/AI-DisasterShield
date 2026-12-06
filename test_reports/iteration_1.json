@@ -1,0 +1,111 @@
+{
+  "summary": "Independent public-preview regression: 17/19 API cases passed; one additional risk-engine unit test failed (17/20 total). All three role dashboards, real managed PNG upload/download, owner/assigned-team authorization, assignment/status persistence, risk persistence, and real English/Hindi/Marathi Terra streams passed. Desktop and 390px layouts fit tested viewports. Confirmed UI validation crash, broken Map navigation, ineffective Unassigned option, and indefinite wrong-role loading. No application code modified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/incidents",
+        "issue": "Arbitrary non-image bytes uploaded as image/png return 201 and are stored as photo evidence. server.py:176-188 trusts the submitted MIME type without validating image bytes. Reproduced with b'This is not an image'."
+      },
+      {
+        "endpoint": "POST /api/incidents",
+        "issue": "Whitespace-only description and location pass length validation, are trimmed afterward, and persist as empty strings with 201. Validate stripped values before storage (server.py:163-164,191)."
+      },
+      {
+        "endpoint": "risk_engine.calculate_risk / risk assessment factors",
+        "issue": "Displayed factor contributions do not always sum to displayed score. Seeded Pune inputs (82 mm, heavy_rain, 0.35 terrain, 0.70 drainage, history 4) produce contributions 19+15+7+10+6=57 while score is 58. Total and individual factors are rounded independently (risk_engine.py:42,59-63)."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Admin risk simulator / API error handling",
+        "issue": "HIGH: enter rainfall -1 and submit. API correctly returns 422 but the entire React app crashes: Objects are not valid as a React child (keys type, loc, msg, input, ctx). messageFromError returns FastAPI detail array directly to toast.error. Normalize validation errors to a string; constrain numeric inputs as well.",
+        "selector": "[data-testid='risk-rainfall_mm-input'], [data-testid='risk-assessment-submit-button']",
+        "priority": "HIGH"
+      },
+      {
+        "component": "AppShell Map navigation",
+        "issue": "Citizen Map link changes the hash without scrolling; map remains below viewport (observed y=2174). Admin Map link from Risk simulator leaves that tab active and renders no map. NavLink alone neither scrolls nor switches operation tabs.",
+        "selector": "[data-testid='nav-map-link']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "Administrator incident assignment",
+        "issue": "Choosing Unassigned on an assigned TEST_ incident silently reverts to its existing team. assign() returns immediately for empty teamId; no unassign operation exists in API/UI.",
+        "selector": "[data-testid^='admin-triage-assign-select-']",
+        "priority": "MEDIUM"
+      },
+      {
+        "component": "Role dashboard access/error state",
+        "issue": "A signed-in citizen visiting /admin receives correct API 403 but stays indefinitely on Loading command centre without navigation/recovery. Dashboard load catches show a toast but member/data remain null; shared pattern also affects network errors on citizen/rescue pages.",
+        "selector": "[data-testid='admin-dashboard-loading']",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Mobile dashboard header / testability",
+        "issues": [
+          "Desktop navigation is hidden below 760px with no mobile menu or Map shortcut replacement (App.css:348); map is accessible only by scrolling.",
+          "Clerk-owned email/password/Continue fields and UserButton lack data-testid attributes. App-owned fields exercised in dashboard workflows have testids. Leaflet-generated zoom controls also lack testids."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/test_reports/pytest/disastershield_results.xml",
+    "/app/test_reports/pytest/risk_explainability_results.xml",
+    "/app/tests/disastershield_ui.py",
+    "/app/tests/disastershield_ui_followup.py",
+    "/app/tests/disastershield_diagnostics.py",
+    "/app/test_reports/ui_results.json",
+    "/app/test_reports/ui_followup_results.json",
+    "/app/test_reports/diagnostic_results.json",
+    "/app/test_reports/cleanup_results.json"
+  ],
+  "action_items": [
+    "Fix API validation-error string formatting first: a normal invalid risk form currently crashes the entire app.",
+    "Implement working map scroll/tab navigation and a mobile navigation alternative.",
+    "Provide a recoverable forbidden/error page with a link back to the user's authorized dashboard.",
+    "Support explicit unassignment or remove the misleading Unassigned option for assigned records.",
+    "Validate image contents and stripped incident fields server-side; reconcile rounded risk factor totals.",
+    "Populate /app/memory/test_credentials.md and document Clerk new-device verification for preview password-login automation.",
+    "Review the code-review omissions and rerun the persisted regression cases after fixes."
+  ],
+  "critical_code_review_comments": [
+    "authz.py:56 calls synchronous requests.get via fetch_clerk_identity within an async dependency; first-time users can block the event loop for up to 10 seconds. Offload or use an async HTTP client.",
+    "Photo evidence is securely retrievable through the API, but CitizenDashboard, AdminCommandCenter and RescueDashboard expose no photo/evidence download or viewer action. Admin triage also lacks the submitted description/coordinates, limiting verification. Static code-review omission, not a failed download API.",
+    "Rescue scope uses assigned_team_id == member.get('team_id'); a rescue member with null team_id would match unassigned incidents. Fail closed when no valid team is assigned. Existing preview rescue has TEAM-01, so this contingency was not mutated/tested.",
+    "JWT session-token verification validates signature/time but not authorized-party/issuer restrictions explicitly; review Clerk deployment origin safeguards before production.",
+    "Landing overview failures and assistant-history failures are swallowed without visible recovery states. Dashboard failures leave loading states active indefinitely.",
+    "Managed object test-byte cleanup is unverified because metadata was removed before object paths were retained. Improve fixture teardown to retain and delete only its exact created object paths."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_disastershield_regression.py",
+    "/app/tests/disastershield_ui.py",
+    "/app/tests/disastershield_ui_followup.py",
+    "/app/tests/disastershield_diagnostics.py",
+    "/app/tests/disastershield_cleanup.py",
+    "/app/test_reports/iteration_1.json",
+    "/app/test_reports/ui_results.json",
+    "/app/test_reports/ui_followup_results.json",
+    "/app/test_reports/diagnostic_results.json",
+    "/app/test_reports/cleanup_results.json",
+    "/app/test_reports/pytest/disastershield_results.xml",
+    "/app/test_reports/pytest/risk_explainability_results.xml"
+  ],
+  "success_rate": {
+    "backend": "85% (17/20 distinct tests; 17/19 API tests and 0/1 arithmetic consistency unit test)",
+    "frontend": "Approximately 76% of 21 completed signed-in checks: 16 passed, 5 failed assertions; public landing/login/mobile smoke also passed. Password-only completion remains unverified pending email challenge."
+  },
+  "test_credentials": "Required credentials file contains only comments, no accounts. Used the three preview account identities explicitly supplied in the review request; did not guess passwords. Ticket sign-in passed for admin/citizen/rescue. Admin password was accepted but Clerk correctly presented /sign-in/client-trust with needs_client_trust and email verification; password-only dashboard completion was not claimed. No account password/role changes performed; private token fixture removed.",
+  "seed_data_creation": "No seed/reset/migration performed. Created only TEST_ incidents, tiny managed PNG evidence, TEST_ risk assessments, and TEST_ assistant conversations. Test database records were cleaned by exact IDs; seed/user accounts and existing incidents were not changed. Some test-uploaded managed object bytes may remain; object cleanup was not verified.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use the public URL from frontend/.env. Running test_disastershield_regression.py directly prepares temporary preview sessions; pytest then runs regression. Session tokens are refreshed per call and secrets are never printed by the scripts. Delete the generated .private_auth.json after browser testing. The first long browser run timed out; its partial TEST_ records were recovered by exact full payload and cleaned. Original assistant UI checks had harness timing/race failures; final targeted diagnostic confirmed real Marathi streaming text and persistence after reload, so do not report an AI outage. Earlier password timeout was a genuine Clerk client-trust challenge, not invalid credentials. User-role edits were not exercised because supplied accounts must remain unchanged. No mocked integrations were used.",
+  "rca of the issue": "Most serious confirmed RCA: frontend/src/lib/api.js messageFromError returns response.data.detail unchanged. FastAPI validation returns detail as an array of objects, which AdminCommandCenter passes into Sonner toast.error. React attempts to render those objects and throws, taking down the app. Reproduce via Admin > Risk simulator > rainfall -1 > Calculate. Other confirmed roots: hash-only NavLink without scroll/tab synchronization; assignment handler early-return on empty ID; dashboard catch paths never exit loading; incident validation before trim and MIME-only image checks; independently rounded risk total/factors."
+}

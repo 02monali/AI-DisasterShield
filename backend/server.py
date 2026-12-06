@@ -1,116 +1,363 @@
 import asyncio
-from contextlib import suppress
-from fastapi import FastAPI, APIRouter, Query
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
-from pymongo import ASCENDING, DESCENDING, IndexModel
-import os
+import json
 import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import os
 import uuid
+from contextlib import suppress
 from datetime import datetime, timezone
+from pathlib import Path
 
+from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
-client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMessage
+from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import Response, StreamingResponse
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from starlette.middleware.cors import CORSMiddleware
 
-# One entry per collection: every field a route filters, sorts or dedupes on. Add the index in the same edit as the query.
-INDEXES: dict[str, list[IndexModel]] = {
-    "status_checks": [
-        IndexModel([("id", ASCENDING)], name="id", unique=True),
-        IndexModel([("timestamp", DESCENDING)], name="timestamp_desc"),
-    ],
+try:
+    from backend.authz import ENV, IN_ENV, ROLES, RANK, configure_authz, effective_role
+    from backend.clerk_auth import clerk_router
+    from backend.risk_engine import calculate_risk
+    from backend.seed_data import seed_demo_data
+    from backend.storage_service import get_object, init_storage, put_object
+except ModuleNotFoundError:
+    from authz import ENV, IN_ENV, ROLES, RANK, configure_authz, effective_role
+    from clerk_auth import clerk_router
+    from risk_engine import calculate_risk
+    from seed_data import seed_demo_data
+    from storage_service import get_object, init_storage, put_object
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
+
+client = AsyncIOMotorClient(os.environ["MONGO_URL"])
+db = client[os.environ["DB_NAME"]]
+app = FastAPI(title="AI DisasterShield API", version="1.0.0")
+api_router = APIRouter(prefix="/api")
+current_member, require_role, require_permission = configure_authz(db)
+
+INDEXES = {
+    "users": [IndexModel([("user_id", ASCENDING)], unique=True, name="user_id_unique"), IndexModel([("env", ASCENDING), ("role", ASCENDING)], name="env_role")],
+    "incidents": [IndexModel([("id", ASCENDING)], unique=True, name="incident_id_unique"), IndexModel([("reporter_id", ASCENDING), ("created_at", DESCENDING)], name="reporter_created"), IndexModel([("status", ASCENDING), ("severity", ASCENDING)], name="status_severity")],
+    "risk_assessments": [IndexModel([("id", ASCENDING)], unique=True, name="risk_id_unique"), IndexModel([("assessed_at", DESCENDING)], name="assessed_desc")],
+    "weather_records": [IndexModel([("id", ASCENDING)], unique=True, name="weather_id_unique")],
+    "shelters": [IndexModel([("id", ASCENDING)], unique=True, name="shelter_id_unique")],
+    "rescue_teams": [IndexModel([("id", ASCENDING)], unique=True, name="team_id_unique")],
+    "emergency_resources": [IndexModel([("id", ASCENDING)], unique=True, name="resource_id_unique")],
+    "files": [IndexModel([("id", ASCENDING)], unique=True, name="file_id_unique"), IndexModel([("owner_id", ASCENDING)], name="file_owner")],
+    "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="chat_user_created")],
 }
 
 
-async def ensure_indexes() -> None:
+class RiskInput(BaseModel):
+    location: str = Field(min_length=2, max_length=120)
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    rainfall_mm: float = Field(ge=0, le=1000)
+    weather_condition: str = Field(pattern="^(clear|cloudy|rain|heavy_rain|thunderstorm)$")
+    terrain_risk: float = Field(ge=0, le=1)
+    drainage_saturation: float = Field(ge=0, le=1)
+    historical_incidents: int = Field(ge=0, le=1000)
+
+
+class IncidentStatusIn(BaseModel):
+    status: str = Field(pattern="^(reported|verified|dispatching|in_progress|resolved)$")
+
+
+class AssignmentIn(BaseModel):
+    team_id: str | None = None
+
+
+class RoleIn(BaseModel):
+    role: str
+
+
+class ChatIn(BaseModel):
+    message: str = Field(min_length=2, max_length=1000)
+    language: str = Field(pattern="^(en|hi|mr)$")
+    conversation_id: str = Field(default_factory=lambda: str(uuid.uuid4()), max_length=80)
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def verified_image_type(data: bytes) -> str | None:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if len(data) >= 4 and data[:3] == b"\xff\xd8\xff" and data[-2:] == b"\xff\xd9":
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
+
+
+async def ensure_indexes():
     for collection, models in INDEXES.items():
-        for model in models:  # one at a time so a bad spec skips only itself
+        for model in models:
             try:
                 await db[collection].create_indexes([model])
-            except Exception as exc:  # never block boot on an index; the log line names what to fix
-                logging.getLogger(__name__).error("ensure_indexes(%s.%s): %s", collection, model.document["name"], exc)
-
-# Create the main app without a prefix
-app = FastAPI()
-
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+            except Exception as exc:
+                logger.error("Index error for %s: %s", collection, exc)
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+@api_router.get("/health")
+async def health():
+    return {"status": "operational", "service": "AI DisasterShield"}
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+@api_router.get("/public/overview")
+async def public_overview():
+    risks = await db.risk_assessments.find({"data_origin": "sample"}, {"_id": 0}).sort("score", -1).to_list(10)
+    incidents = await db.incidents.find({"data_origin": "sample"}, {"_id": 0, "reporter_id": 0}).sort("created_at", -1).to_list(6)
+    return {"risks": risks, "incidents": incidents, "disclaimer": "Demonstration records — not live weather or official alerts"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks(limit: int = Query(20, ge=1, le=100)):
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).sort("timestamp", -1).limit(limit).to_list(limit)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+@api_router.get("/me")
+async def get_me(member: dict = Depends(current_member)):
+    return member
 
-# Include the router in the main app
+
+@api_router.get("/dashboard/citizen")
+async def citizen_dashboard(member: dict = Depends(require_role("citizen", "administrator"))):
+    risk = await db.risk_assessments.find_one({"id": "RISK-PUNE-01"}, {"_id": 0})
+    weather = await db.weather_records.find_one({"id": "WX-PUNE-01"}, {"_id": 0})
+    shelters = await db.shelters.find({}, {"_id": 0}).limit(5).to_list(5)
+    own_reports = await db.incidents.find({"reporter_id": member["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(25)
+    nearby = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}]}, {"_id": 0, "reporter_id": 0}).sort("created_at", -1).limit(8).to_list(8)
+    return {"risk": risk, "weather": weather, "shelters": shelters, "my_reports": own_reports, "nearby_incidents": nearby}
+
+
+@api_router.get("/dashboard/admin")
+async def admin_dashboard(member: dict = Depends(require_role("administrator"))):
+    total, active, verified, teams = await asyncio.gather(
+        db.incidents.count_documents({}),
+        db.incidents.count_documents({"status": {"$ne": "resolved"}}),
+        db.incidents.count_documents({"verified": True}),
+        db.rescue_teams.count_documents({"status": "available"}),
+    )
+    critical = await db.risk_assessments.count_documents({"score": {"$gte": 80}})
+    incidents = await db.incidents.find({}, {"_id": 0}).sort("created_at", -1).limit(100).to_list(100)
+    rescue_teams = await db.rescue_teams.find({}, {"_id": 0}).to_list(100)
+    risks = await db.risk_assessments.find({}, {"_id": 0}).sort("assessed_at", -1).limit(20).to_list(20)
+    return {"metrics": {"total_incidents": total, "active_emergencies": active, "critical_locations": critical, "verified_reports": verified, "available_teams": teams}, "incidents": incidents, "rescue_teams": rescue_teams, "risks": risks}
+
+
+@api_router.get("/dashboard/rescue")
+async def rescue_dashboard(member: dict = Depends(require_role("rescue", "administrator"))):
+    team_id = member.get("team_id")
+    query = {} if member["role"] == "administrator" else {"assigned_team_id": team_id or "__no_rescue_team__"}
+    incidents = await db.incidents.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    resources = await db.emergency_resources.find({} if member["role"] == "administrator" else {"team_id": team_id}, {"_id": 0}).to_list(100)
+    team = await db.rescue_teams.find_one({"id": team_id}, {"_id": 0}) if team_id else None
+    return {"team": team, "incidents": incidents, "resources": resources}
+
+
+@api_router.get("/map-data")
+async def map_data(member: dict = Depends(current_member)):
+    incidents = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}, {"reporter_id": member["user_id"]}]}, {"_id": 0, "reporter_id": 0}).to_list(250)
+    shelters = await db.shelters.find({}, {"_id": 0}).to_list(100)
+    risks = await db.risk_assessments.find({}, {"_id": 0}).to_list(100)
+    return {"incidents": incidents, "shelters": shelters, "risks": risks}
+
+
+@api_router.post("/incidents", status_code=201)
+async def create_incident(
+    disaster_type: str = Form(...),
+    description: str = Form(..., min_length=10, max_length=1500),
+    location_name: str = Form(..., min_length=2, max_length=160),
+    latitude: float = Form(..., ge=-90, le=90),
+    longitude: float = Form(..., ge=-180, le=180),
+    severity: str = Form(...),
+    photo: UploadFile | None = File(default=None),
+    member: dict = Depends(current_member),
+):
+    description = description.strip()
+    location_name = location_name.strip()
+    if len(description) < 10 or len(location_name) < 2:
+        raise HTTPException(status_code=422, detail="Description and location must contain meaningful text")
+    allowed_types = {"Flood", "Landslide", "Extreme Rainfall", "Infrastructure Damage", "Other"}
+    if disaster_type not in allowed_types or severity not in {"Low", "Moderate", "High", "Critical"}:
+        raise HTTPException(status_code=422, detail="Invalid disaster type or severity")
+    photo_id = None
+    if photo and photo.filename:
+        allowed_mimes = {"image/jpeg", "image/png", "image/webp"}
+        if photo.content_type not in allowed_mimes:
+            raise HTTPException(status_code=422, detail="Photo must be JPG, PNG or WEBP")
+        data = await photo.read()
+        if len(data) > 8 * 1024 * 1024:
+            raise HTTPException(status_code=413, detail="Photo must be smaller than 8 MB")
+        detected_type = verified_image_type(data)
+        if not detected_type or detected_type != photo.content_type:
+            raise HTTPException(status_code=422, detail="Photo content does not match a valid JPG, PNG or WEBP image")
+        try:
+            stored = await asyncio.to_thread(put_object, member["user_id"], photo.filename, data, photo.content_type)
+        except Exception as exc:
+            logger.error("Photo upload failed: %s", exc)
+            raise HTTPException(status_code=503, detail="Photo storage is temporarily unavailable")
+        photo_id = str(uuid.uuid4())
+        file_doc = {"id": photo_id, "owner_id": member["user_id"], "storage_path": stored["path"], "original_filename": photo.filename, "content_type": photo.content_type, "size": stored.get("size", len(data)), "is_deleted": False, "created_at": utc_now()}
+        await db.files.insert_one(file_doc)
+    incident_id = f"DS-{datetime.now(timezone.utc).year}-{uuid.uuid4().hex[:6].upper()}"
+    incident = {"id": incident_id, "disaster_type": disaster_type, "description": description, "location_name": location_name, "latitude": latitude, "longitude": longitude, "severity": severity, "status": "reported", "verified": False, "reporter_id": member["user_id"], "reporter_name": member.get("name"), "assigned_team_id": None, "photo_id": photo_id, "created_at": utc_now(), "updated_at": utc_now(), "data_origin": "user_report"}
+    await db.incidents.insert_one(incident)
+    incident.pop("_id", None)
+    return incident
+
+
+@api_router.get("/incidents/{incident_id}")
+async def get_incident(incident_id: str, member: dict = Depends(current_member)):
+    scope = {} if member["role"] == "administrator" else ({"assigned_team_id": member.get("team_id") or "__no_rescue_team__"} if member["role"] == "rescue" else {"reporter_id": member["user_id"]})
+    incident = await db.incidents.find_one({"id": incident_id, **scope}, {"_id": 0})
+    if not incident:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return incident
+
+
+@api_router.patch("/incidents/{incident_id}/status")
+async def update_incident_status(incident_id: str, body: IncidentStatusIn, member: dict = Depends(require_role("administrator", "rescue"))):
+    scope = {} if member["role"] == "administrator" else {"assigned_team_id": member.get("team_id") or "__no_rescue_team__"}
+    allowed_for_rescue = {"dispatching", "in_progress", "resolved"}
+    if member["role"] == "rescue" and body.status not in allowed_for_rescue:
+        raise HTTPException(status_code=403, detail="Rescue teams cannot set this status")
+    update = {"status": body.status, "updated_at": utc_now()}
+    if body.status in {"verified", "dispatching", "in_progress", "resolved"}:
+        update["verified"] = True
+    result = await db.incidents.update_one({"id": incident_id, **scope}, {"$set": update})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return await db.incidents.find_one({"id": incident_id}, {"_id": 0})
+
+
+@api_router.patch("/incidents/{incident_id}/assign")
+async def assign_incident(incident_id: str, body: AssignmentIn, member: dict = Depends(require_role("administrator"))):
+    if body.team_id:
+        team = await db.rescue_teams.find_one({"id": body.team_id}, {"_id": 0})
+        if not team:
+            raise HTTPException(status_code=422, detail="Rescue team not found")
+        update = {"assigned_team_id": body.team_id, "status": "dispatching", "verified": True, "updated_at": utc_now()}
+    else:
+        update = {"assigned_team_id": None, "status": "verified", "verified": True, "updated_at": utc_now()}
+    result = await db.incidents.update_one({"id": incident_id}, {"$set": update})
+    if not result.matched_count:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    return await db.incidents.find_one({"id": incident_id}, {"_id": 0})
+
+
+@api_router.get("/files/{file_id}/download")
+async def download_file(file_id: str, member: dict = Depends(current_member)):
+    record = await db.files.find_one({"id": file_id, "is_deleted": False}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="File not found")
+    incident = await db.incidents.find_one({"photo_id": file_id}, {"_id": 0})
+    if not incident:
+        raise HTTPException(status_code=404, detail="File not found")
+    allowed = member["role"] == "administrator" or incident.get("reporter_id") == member["user_id"] or (member["role"] == "rescue" and bool(member.get("team_id")) and incident.get("assigned_team_id") == member.get("team_id"))
+    if not allowed:
+        raise HTTPException(status_code=404, detail="File not found")
+    data, content_type = await asyncio.to_thread(get_object, record["storage_path"])
+    return Response(content=data, media_type=record.get("content_type", content_type))
+
+
+@api_router.post("/risk/assessments", status_code=201)
+async def create_risk_assessment(body: RiskInput, member: dict = Depends(require_role("administrator"))):
+    result = calculate_risk(body.rainfall_mm, body.weather_condition, body.terrain_risk, body.drainage_saturation, body.historical_incidents).as_dict()
+    document = {"id": f"RISK-{uuid.uuid4().hex[:8].upper()}", **body.model_dump(), **result, "assessed_at": utc_now(), "data_origin": "operator_assessment"}
+    await db.risk_assessments.insert_one(document)
+    document.pop("_id", None)
+    return document
+
+
+@api_router.get("/users")
+async def list_users(admin: dict = Depends(require_role("administrator"))):
+    users = await db.users.find(IN_ENV, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    return {"roles": [role for role in ROLES if RANK[role] <= RANK[admin["role"]]], "users": [{**user, "role": effective_role(user.get("role"))} for user in users]}
+
+
+@api_router.patch("/users/{user_id}/role")
+async def set_role(user_id: str, body: RoleIn, admin: dict = Depends(require_role("administrator"))):
+    if body.role not in ROLES or RANK[body.role] > RANK[admin["role"]]:
+        raise HTTPException(status_code=403, detail="Role cannot be granted")
+    target = await db.users.find_one({"user_id": user_id, **IN_ENV}, {"_id": 0})
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if effective_role(target.get("role")) == "administrator" and body.role != "administrator" and await db.users.count_documents({"role": "administrator", **IN_ENV}) <= 1:
+        raise HTTPException(status_code=409, detail="At least one administrator must remain")
+    update = {"role": body.role}
+    if body.role == "rescue" and not target.get("team_id"):
+        team = await db.rescue_teams.find_one({}, {"_id": 0, "id": 1})
+        update["team_id"] = team["id"] if team else None
+    if body.role == "citizen":
+        update["team_id"] = None
+    await db.users.update_one({"user_id": user_id}, {"$set": update})
+    return {"user_id": user_id, **update}
+
+
+@api_router.get("/assistant/history")
+async def assistant_history(limit: int = Query(30, ge=1, le=100), member: dict = Depends(current_member)):
+    messages = await db.chat_messages.find({"user_id": member["user_id"]}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    messages.reverse()
+    return messages
+
+
+@api_router.post("/assistant/chat")
+async def assistant_chat(body: ChatIn, member: dict = Depends(current_member)):
+    history = await db.chat_messages.find({"user_id": member["user_id"], "conversation_id": body.conversation_id}, {"_id": 0}).sort("created_at", -1).limit(8).to_list(8)
+    history.reverse()
+    language_name = {"en": "English", "hi": "Hindi", "mr": "Marathi"}[body.language]
+    context = "\n".join(f"{item['role']}: {item['content']}" for item in history)
+    system_message = f"""You are AI DisasterShield's emergency preparedness assistant. Respond in {language_name}. Give calm, concise, actionable safety guidance for floods, landslides, extreme rainfall and disaster readiness. Use short headings and numbered steps. Never invent official alerts, emergency numbers, rescue dispatches, weather observations, or authority instructions. Never claim a rescue team has been contacted. State that users should follow verified local authority guidance and use their locally published emergency services. This is educational guidance, not a live alert or dispatch service."""
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=f"{member['user_id']}:{body.conversation_id}:{uuid.uuid4()}", system_message=system_message).with_model("openai", "gpt-5.6-terra")
+    prompt = f"Recent conversation:\n{context or '(none)'}\n\nUser question: {body.message}"
+
+    async def stream():
+        chunks = []
+        try:
+            async for event in chat.stream_message(UserMessage(text=prompt)):
+                if isinstance(event, TextDelta):
+                    chunks.append(event.content)
+                    yield f"data: {json.dumps({'delta': event.content})}\n\n"
+                elif isinstance(event, StreamDone):
+                    break
+            answer = "".join(chunks).strip()
+            timestamp = utc_now()
+            await db.chat_messages.insert_many([
+                {"id": str(uuid.uuid4()), "user_id": member["user_id"], "conversation_id": body.conversation_id, "role": "user", "content": body.message, "language": body.language, "created_at": timestamp},
+                {"id": str(uuid.uuid4()), "user_id": member["user_id"], "conversation_id": body.conversation_id, "role": "assistant", "content": answer, "language": body.language, "created_at": utc_now()},
+            ])
+            yield f"data: {json.dumps({'done': True})}\n\n"
+        except Exception as exc:
+            logger.error("Assistant error: %s", exc)
+            yield f"data: {json.dumps({'error': 'Guidance service is temporarily unavailable. Please use verified local authority guidance.'})}\n\n"
+
+    return StreamingResponse(stream(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 app.include_router(api_router)
+app.include_router(clerk_router)
+app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","), allow_methods=["*"], allow_headers=["*"])
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
 
 @app.on_event("startup")
-async def start_index_build():
-    app.state.index_task = asyncio.create_task(ensure_indexes())  # background: a big index build must not block boot
+async def startup():
+    app.state.index_task = asyncio.create_task(ensure_indexes())
+    await seed_demo_data(db)
+    try:
+        await asyncio.to_thread(init_storage)
+        logger.info("Managed storage initialized")
+    except Exception as exc:
+        logger.warning("Managed storage will retry on first upload: %s", exc)
+
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
-    app.state.index_task.cancel()  # stop a build still running before its client closes
+async def shutdown():
+    app.state.index_task.cancel()
     with suppress(asyncio.CancelledError):
         await app.state.index_task
     client.close()

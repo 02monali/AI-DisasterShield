@@ -1,0 +1,200 @@
+{
+  "project_identity": {
+    "name": "AI DisasterShield",
+    "tagline": "Predict Early. Respond Faster. Save Lives.",
+    "theme": "dark",
+    "design_archetype": "Tactical GIS & Emergency Command Center (Swiss High-Contrast + Performance Tactical)",
+    "description": "Premium modern disaster intelligence command centre combining high-altitude tactical geospatial telemetry with high-legibility mission-critical incident dispatch, explainable risk intelligence, and tri-lingual emergency response (English, Hindi, Marathi)."
+  },
+  "typography": {
+    "headline_font": "Barlow Condensed, 'Chivo', sans-serif",
+    "body_font": "Inter, -apple-system, BlinkMacSystemFont, sans-serif",
+    "data_font": "'JetBrains Mono', 'Source Code Pro', monospace",
+    "rules": {
+      "headings": "Uppercase or tight display tracking (tracking-tight to tracking-wider for tactical headers), font-black or font-bold, leading-tight. BANNED: generic default rounded fonts for mission headers.",
+      "tactical_labels": "text-xs font-mono uppercase tracking-[0.2em] text-cyan-400 font-semibold",
+      "h1_limit": "text-4xl sm:text-5xl lg:text-6xl max, strictly respecting responsive hierarchy",
+      "subtitles": "text-lg sm:text-xl text-slate-300 leading-relaxed font-normal"
+    }
+  },
+  "colors": {
+    "backgrounds": {
+      "base": "#060A12",
+      "deep_navy": "#0B1220",
+      "charcoal_surface": "#111A2E",
+      "surface_elevated": "#16223B",
+      "surface_card": "#0E1726",
+      "surface_card_border": "rgba(56, 189, 248, 0.18)"
+    },
+    "accents": {
+      "electric_cyan": "#00F0FF",
+      "tactical_blue": "#0284C7",
+      "deep_sky": "#38BDF8",
+      "glow_cyan": "rgba(0, 240, 255, 0.25)"
+    },
+    "severity_system": {
+      "critical": {
+        "hex": "#EF4444",
+        "bg": "rgba(239, 68, 68, 0.15)",
+        "border": "#DC2626",
+        "label": "CRITICAL / CATASTROPHIC (80-100)"
+      },
+      "high": {
+        "hex": "#F97316",
+        "bg": "rgba(249, 115, 22, 0.15)",
+        "border": "#EA580C",
+        "label": "HIGH SEVERITY (60-79)"
+      },
+      "moderate": {
+        "hex": "#F59E0B",
+        "bg": "rgba(245, 158, 11, 0.15)",
+        "border": "#D97706",
+        "label": "MODERATE RISK (35-59)"
+      },
+      "low": {
+        "hex": "#10B981",
+        "bg": "rgba(16, 185, 129, 0.15)",
+        "border": "#059669",
+        "label": "LOW / STABLE (0-34)"
+      }
+    },
+    "status_badges": {
+      "reported": "bg-amber-500/20 text-amber-300 border-amber-500/40",
+      "verified": "bg-cyan-500/20 text-cyan-300 border-cyan-500/40",
+      "dispatching": "bg-blue-500/20 text-blue-300 border-blue-500/40",
+      "in_progress": "bg-purple-500/20 text-purple-300 border-purple-500/40",
+      "resolved": "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+    }
+  },
+  "layout_and_grids": {
+    "nav_header": {
+      "style": "backdrop-blur-xl bg-[#060A12]/85 border-b border-cyan-900/40 sticky top-0 z-50 px-4 sm:px-8 py-3.5",
+      "components": "Tactical logo with pulsing cyan beacon + live status indicator (STATUS: OPERATIONAL - MUMBAI / PUNE GRID) + Role Navigation Switcher + Emergency Quick Dial (112 / NDRF) + Language Switcher (EN | HI | MR) + Auth action button"
+    },
+    "bento_command_grid": "grid grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-5 p-4 sm:p-6",
+    "map_container": "col-span-full lg:col-span-8 h-[520px] rounded-xl border border-cyan-500/30 overflow-hidden relative shadow-[0_0_30px_rgba(0,240,255,0.07)]",
+    "telemetry_rail": "col-span-full lg:col-span-4 flex flex-col gap-4"
+  },
+  "visual_enhancers": {
+    "glassmorphism": "backdrop-blur-xl bg-[#0E1726]/80 border border-slate-700/60 shadow-xl",
+    "hud_scanline": "background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03))",
+    "radar_ping": "animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75",
+    "tracing_beam": "relative before:absolute before:inset-0 before:rounded-xl before:p-[1px] before:bg-gradient-to-r before:from-cyan-500/40 before:via-blue-500/10 before:to-transparent"
+  },
+  "image_urls": {
+    "hero_operations": {
+      "url": "https://images.unsplash.com/photo-1741081288260-877057e3fa27?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwxfHxmbG9vZCUyMHJlc2N1ZSUyMHRlYW0lMjBlbWVyZ2VuY3l8ZW58MHx8fHwxNzk2NTQ4MjA5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Rescue personnel in high-visibility gear on inflatable response vessel navigating disaster relief zone",
+      "category": "Hero Background Banner & Public Proof"
+    },
+    "flood_disaster_context": {
+      "url": "https://images.unsplash.com/photo-1741110175416-46fff473c8ec?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHwzfHxmbG9vZCUyMHJlc2N1ZSUyMHRlYW0lMjBlbWVyZ2VuY3l8ZW58MHx8fHwxNzk2NTQ4MjA5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Aerial view of flooded urban settlements showing emergency vehicles and response operations",
+      "category": "Incident Reporting Sample Evidence & Shelter Impact"
+    },
+    "submerged_shelter_area": {
+      "url": "https://images.unsplash.com/photo-1741110539426-fce3268c3c0d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1ODR8MHwxfHNlYXJjaHw0fHxmbG9vZCUyMHJlc2N1ZSUyMHRlYW0lMjBlbWVyZ2VuY3l8ZW58MHx8fHwxNzk2NTQ4MjA5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Hyperlocal residential community seeking flood shelter during extreme rainfall incident",
+      "category": "Sample Incident Feed / Shelter Evacuation Point"
+    }
+  },
+  "component_architecture_js": {
+    "landing": {
+      "path": "/app/frontend/src/components/LandingPage.js",
+      "sections": [
+        "Tactical Announcement Bar with live DEMO weather data disclaimer & disaster ticker",
+        "Hero Section with Dual CTAs: 'Report Emergency Incident' (Instant citizen flow) & 'Explore Command Center'",
+        "Live Hyperlocal Risk Pulse ticker (demonstrating Pune/Mumbai/Maharashtra sample stations: Shivajinagar, Mithi River Basin, Hinjawadi)",
+        "3-Pillar Capability Grid: 1. Explainable Math Risk Scoring, 2. GIS Disaster Layering, 3. Tri-lingual AI Copilot (Terra-powered)",
+        "Emergency Escalation Protocol Banner (Direct helpline triggers + SMS fallback mode)"
+      ]
+    },
+    "auth": {
+      "path": "/app/frontend/src/components/AuthModal.js",
+      "features": [
+        "Email & Password login with predefined quick-switch test accounts (Admin: ramrute44@gmail.com, Citizen: priya.patil@disastershield.org, Rescue: captain.pawar@ndrf-team4.gov)",
+        "Role selection tab (Citizen, Rescue Responder, Command Administrator)",
+        "Clear validation with error toasts and Emergent security token handling"
+      ]
+    },
+    "citizen_dashboard": {
+      "path": "/app/frontend/src/components/CitizenDashboard.js",
+      "features": [
+        "Local Risk Gauge (0-100) with explainable factors breakdown (Rainfall mm/hr, Drainage saturation, River gauge level, Historical vulnerability)",
+        "One-Click SOS Emergency Incident Report modal (Geolocation button, image upload via Emergent storage or drag & drop, category selector, severity slider)",
+        "My Reported Incidents timeline with real-time status pill (Reported -> Verified -> Unit Dispatched -> Resolved)",
+        "Nearby Safe Havens & Relief Centers (Capacity indicator, Distance in km, contact hotline)",
+        "Multilingual Emergency Safety Chatbot (GPT 5.6 Terra with EN/HI/MR language tabs)"
+      ]
+    },
+    "admin_command_center": {
+      "path": "/app/frontend/src/components/AdminCommandCenter.js",
+      "features": [
+        "Tactical GIS Leaflet map with multi-layer toggles: [Risk Polygons], [Active SOS Incidents], [Rescue Teams Tracking], [Evacuation Shelters]",
+        "Incident Triage Table: Verify, change status, assign to Rescue Team 01/02, adjust severity",
+        "Explainable Risk Engine Simulator: Adjust precipitation (mm/h), wind speed, drain index to see instantaneous recalculation of 0-100 risk score and algorithmic factors",
+        "System Broadcast Alert module: Send high-priority broadcast in English, Hindi, and Marathi to all citizens in the hazard zone"
+      ]
+    },
+    "rescue_team_dashboard": {
+      "path": "/app/frontend/src/components/RescueTeamDashboard.js",
+      "features": [
+        "Assigned Incident Queue with GPS coordinates, civilian contact, uploaded incident photos, and ETA calculator",
+        "Status Action Buttons: [Acknowledge Incident], [En Route], [On Scene], [Evacuation Completed]",
+        "Field Resource Inventory: Life rafts, medical kits, portable generators, personnel headcount",
+        "Direct Comms feed to Command Center & Citizen"
+      ]
+    },
+    "multilingual_ai_assistant": {
+      "path": "/app/frontend/src/components/EmergencyAiAssistant.js",
+      "features": [
+        "Powered by GPT 5.6 Terra emergency system prompt",
+        "Language switch buttons: 'English', 'हिंदी (Hindi)', 'मराठी (Marathi)'",
+        "Pre-canned mission critical queries: 'How to prepare for flash flood?', 'पूर आल्यास त्वरित काय करावे?', 'बाढ़ के दौरान प्राथमिक चिकित्सा कैसे करें?'",
+        "Instant survival steps with safety card layouts and emergency audio cues"
+      ]
+    }
+  },
+  "interactive_testing_requirements": {
+    "data_testids": {
+      "nav_brand": "nav-brand-logo",
+      "nav_role_citizen": "nav-role-citizen-btn",
+      "nav_role_rescue": "nav-role-rescue-btn",
+      "nav_role_admin": "nav-role-admin-btn",
+      "nav_report_sos": "nav-quick-sos-btn",
+      "nav_auth_btn": "nav-auth-modal-btn",
+      "lang_select_en": "lang-switch-en",
+      "lang_select_hi": "lang-switch-hi",
+      "lang_select_mr": "lang-switch-mr",
+      "incident_form_title": "incident-title-input",
+      "incident_form_category": "incident-category-select",
+      "incident_form_description": "incident-desc-textarea",
+      "incident_form_lat": "incident-lat-input",
+      "incident_form_lng": "incident-lng-input",
+      "incident_form_geo_btn": "incident-autofill-geo-btn",
+      "incident_form_file": "incident-photo-upload-input",
+      "incident_form_submit": "incident-submit-btn",
+      "risk_score_display": "risk-score-gauge-value",
+      "risk_factor_rainfall": "risk-factor-rainfall-item",
+      "map_layer_toggle_incidents": "map-layer-incidents-toggle",
+      "map_layer_toggle_shelters": "map-layer-shelters-toggle",
+      "map_layer_toggle_zones": "map-layer-zones-toggle",
+      "admin_status_select": "admin-incident-status-select",
+      "admin_assign_team_btn": "admin-assign-team-btn",
+      "admin_broadcast_btn": "admin-broadcast-alert-btn",
+      "ai_chat_input": "emergency-ai-chat-input",
+      "ai_chat_send": "emergency-ai-chat-send-btn",
+      "ai_chat_response": "emergency-ai-response-container"
+    }
+  },
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Strictly avoid AI template slop. Keep deep navy #060A12 and charcoal #111A2E background with high-contrast tactical cyan, electric blue, and severity red/amber.",
+    "NO complete transparent background on headers or modal backdrops. Always use rich backdrop blur with bg-[#060A12]/90 and 1px border border-cyan-900/50.",
+    "All .js files are used (not .tsx). Keep modular clean architecture in React + Tailwind CSS.",
+    "Every visible button and tab must be functional. Demo weather & sample incidents must be clearly labelled with tactical telemetry badges like '[DEMO DATA: IMD REGIONAL RADAR]'.",
+    "Leaflet map must be seamlessly interactive with custom dark tile layer (CartoDB Dark Matter or OSM dark) or custom tactical SVG map fallback if tile latency occurs.",
+    "Include admin credential pre-fill for ramrute44@gmail.com to ensure immediate zero-friction evaluation.",
+    "Multilingual AI Assistant must support real English, Hindi, and Marathi prompts and responses with sample quick-prompts for flood, earthquake, and medical rescue.",
+    "All interactive elements MUST have role-based data-testid attributes specified in data_testids."
+  ]
+}

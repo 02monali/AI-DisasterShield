@@ -1,0 +1,115 @@
+# AI DisasterShield — Product Requirements & Delivery Record
+
+## Original Problem Statement
+Build a premium, production-quality, full-stack disaster intelligence and emergency response platform for citizens, rescue teams and administrators. The MVP must include a polished public site, secure role-based authentication, citizen and command dashboards, incident reporting with GPS/manual location and photo evidence, an explainable disaster-risk engine, interactive Leaflet/OpenStreetMap mapping, MongoDB persistence, multilingual AI safety guidance, and clearly labelled demonstration data. It must not misrepresent a rule score as trained ML, fake live weather, invent official alerts, or expose non-functional controls.
+
+## Product Decisions
+- Authentication: Emergent-managed email/password identity.
+- First administrator: verified `ramrute44@gmail.com` on first sign-in.
+- Roles: `citizen`, `rescue`, `administrator`; server-derived from MongoDB on every request.
+- AI: GPT 5.6 Terra, streamed from the backend in English, Hindi and Marathi.
+- Evidence: Emergent managed object storage; only protected object references are stored in MongoDB.
+- Weather: realistic, explicitly labelled demonstration records; no live-weather claims.
+
+## User Personas
+1. **Citizen** — reviews local risk, nearby incidents and shelters; reports emergencies; tracks personal reports; asks for preparedness guidance.
+2. **Rescue Team Member** — reviews assigned incidents, evidence and field resources; updates response status.
+3. **Administrator** — monitors the operational picture, verifies/triages incidents, assigns teams, creates explainable assessments and manages roles.
+4. **Public Visitor / Judge** — explores the product vision, risk pulse and sample incident grid before creating an account.
+
+## Architecture Decisions
+- **Frontend:** React 19, React Router, Clerk components, React Leaflet/OSM, Axios, Sonner, responsive CSS design system.
+- **Backend:** FastAPI, Pydantic validation, Clerk JWT verification, centralized role dependencies, Motor/PyMongo, streaming SSE AI responses.
+- **Database:** MongoDB collections for users, incidents, risk assessments, weather records, shelters, rescue teams, emergency resources, files and chat messages.
+- **Authorization:** deny-by-default RBAC plus record ownership/assignment scopes. Citizens access their own private reports/evidence; rescue members access records assigned to their team; administrators access command resources.
+- **Risk engine:** weighted deterministic rule assessment using rainfall, weather, terrain, drainage saturation and historical incident frequency. Displayed factor contributions always sum to the displayed 0–100 score.
+- **Storage:** private managed objects under app/user-prefixed UUID paths; files are retrieved through authorized backend routes.
+- **Demonstration mode:** seeded records carry `data_origin: sample` and visible disclaimers.
+
+## Core Requirements (Static)
+- No broken routes, empty dashboards, fake live data, fake rescue confirmations or non-functional controls.
+- Every private API is authenticated; role and record scope are enforced by the backend.
+- Incident reports support validated type, severity, description, coordinates, location name and actual image-content validation.
+- Each report returns a unique incident ID and exposes status tracking.
+- Map distinguishes incidents, shelters and risk zones with working layer controls and responsive navigation.
+- AI guidance must be educational, multilingual and explicitly not an official alert or dispatch service.
+- All core flows require loading, validation, error and recovery states.
+
+## Implemented — 2026-12-06
+- Premium responsive public landing page, managed sign-in/sign-up pages and role gateway.
+- Citizen dashboard with demonstration weather, explainable local risk, nearby reports, shelters, personal report status, map and AI assistant.
+- Real incident submission with location capture/manual coordinates, managed image upload, unique tracking ID and protected evidence access.
+- Administrator command centre with metrics, interactive map, incident triage, status changes, team assignment/unassignment, risk simulator and access control.
+- Rescue operations dashboard with assigned queue, status actions, protected evidence and resource inventory.
+- MongoDB indexes, realistic labelled sample seed data and API-backed dashboards.
+- GPT 5.6 Terra streaming guidance and persistent per-user chat history in English, Hindi and Marathi.
+- Recoverable wrong-role/network errors, mobile Map shortcut, strict whitespace/image validation and consistent risk arithmetic.
+
+## API Surface
+### Public
+- `GET /api/health`
+- `GET /api/public/overview`
+- `GET /api/clerk/config`
+
+### Authenticated Shared
+- `GET /api/me`
+- `GET /api/map-data`
+- `POST /api/incidents`
+- `GET /api/incidents/{incident_id}`
+- `GET /api/files/{file_id}/download`
+- `GET /api/assistant/history`
+- `POST /api/assistant/chat` (SSE)
+
+### Role Dashboards and Operations
+- `GET /api/dashboard/citizen`
+- `GET /api/dashboard/rescue`
+- `GET /api/dashboard/admin`
+- `PATCH /api/incidents/{incident_id}/status`
+- `PATCH /api/incidents/{incident_id}/assign`
+- `POST /api/risk/assessments`
+- `GET /api/users`
+- `PATCH /api/users/{user_id}/role`
+
+## Working Frontend Routes
+- `/` public experience
+- `/sign-in/*`, `/sign-up/*` managed identity flows
+- `/app` role gateway
+- `/citizen`, `/rescue`, `/admin` protected role experiences
+- `/report` protected standalone incident-reporting flow
+
+## Verification Record
+- Frontend production compilation: successful with no ESLint warnings.
+- Saved backend regression suite: **20/20 passed**.
+- Confirmed real managed image upload/download, object ownership, assignment isolation, status persistence and explicit unassignment.
+- Confirmed 401 anonymous denial, 403 wrong-role denial and 404 unrelated-record concealment.
+- Confirmed real GPT 5.6 Terra streaming and persistence in English, Hindi and Marathi.
+- Confirmed desktop and 390px mobile layouts, mobile Map access, invalid-input recovery and recoverable wrong-role UI.
+
+## Remaining Limitations
+- Weather records are demonstration data by design and must not be presented as live observations.
+- Risk assessments are transparent weighted rules, not trained predictive ML forecasts.
+- Shelter/rescue records are realistic demonstration records until connected to an authoritative operational source.
+- Clerk can request a new-device email verification challenge during preview password automation; this is expected managed-auth behavior.
+
+## Prioritized Backlog
+### P0 — Before operational field use
+- Connect an authoritative weather/rainfall provider and mark provenance/timestamps per record.
+- Establish an authority-owned shelter/team data governance and verification process.
+- Complete organizational security/privacy review and emergency-communications policy approval.
+
+### P1 — Next Product Phase
+- Geospatial radius queries and configurable jurisdiction/ward boundaries.
+- Incident timeline comments and administrator-to-rescue field notes.
+- Audit-log viewer for status, assignment and role changes.
+- Configurable multilingual public safety bulletins with explicit approval workflow.
+
+### P2 — Enhancements
+- Offline-first field reporting and delayed upload synchronization.
+- Accessibility audit including screen-reader map alternatives.
+- Operational analytics exports and incident resolution-time trends.
+- Optional authoritative notification channels after policy and provider approval.
+
+## Next Tasks
+1. Review the hackathon demo using the owner account and assign at least one test user to each role.
+2. Replace demonstration shelter/team records only when authoritative datasets are available.
+3. Add jurisdiction-specific live weather integration as the next functional milestone.
