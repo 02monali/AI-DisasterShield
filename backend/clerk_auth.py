@@ -2,6 +2,7 @@
 are set: /api/clerk/config for the frontend, the /api/__clerk production relay
 (zero DNS per app), and the require_user dependency for protected routes."""
 
+import base64
 import os
 from functools import lru_cache
 
@@ -39,6 +40,30 @@ def _secret_key() -> str:
 
 def _is_production() -> bool:
     return _publishable_key().startswith("pk_live_")
+
+
+@lru_cache(maxsize=1)
+def _expected_issuer() -> str:
+    key = _publishable_key()
+    if not key.startswith(("pk_test_", "pk_live_")):
+        raise RuntimeError("Invalid Clerk publishable key")
+    encoded = key.split("_", 2)[2]
+    decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)).decode("utf-8").rstrip("$")
+    if not decoded or "/" in decoded:
+        raise RuntimeError("Invalid Clerk issuer configuration")
+    return f"https://{decoded}"
+
+
+@lru_cache(maxsize=1)
+def _authorized_parties() -> frozenset[str]:
+    origins = {
+        origin.strip().rstrip("/")
+        for origin in os.environ.get("CORS_ORIGINS", "").split(",")
+        if origin.strip()
+    }
+    if not origins or "*" in origins:
+        raise RuntimeError("Explicit CORS_ORIGINS are required")
+    return frozenset(origins)
 
 
 def _client_ip(request: Request) -> str:
@@ -102,8 +127,19 @@ def _jwks_client(secret_key: str) -> jwt.PyJWKClient:
 def verify_session_token(token: str) -> dict:
     try:
         key = _jwks_client(_secret_key()).get_signing_key_from_jwt(token).key
-        return jwt.decode(token, key=key, algorithms=["RS256"], leeway=5)
-    except jwt.PyJWTError:
+        claims = jwt.decode(
+            token,
+            key=key,
+            algorithms=["RS256"],
+            issuer=_expected_issuer(),
+            leeway=5,
+            options={"verify_aud": False, "require": ["exp", "iat", "iss", "sub", "sid"]},
+        )
+        authorized_party = claims.get("azp")
+        if authorized_party and authorized_party.rstrip("/") not in _authorized_parties():
+            raise jwt.InvalidTokenError("Unexpected authorized party")
+        return claims
+    except (jwt.PyJWTError, RuntimeError, UnicodeError, ValueError):
         raise HTTPException(status_code=401, detail="Invalid or expired session")
 
 

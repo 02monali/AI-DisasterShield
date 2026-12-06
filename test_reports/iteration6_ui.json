@@ -1,0 +1,30 @@
+{
+  "passed": [
+    "citizen real Clerk ticket sign-in and dashboard",
+    "citizen layout 1920x800",
+    "citizen layout 1024x768",
+    "citizen layout 768x1024",
+    "citizen layout 390x844",
+    "citizen layout 360x800",
+    "citizen map shelter layer toggle",
+    "rescue real Clerk ticket sign-in and dashboard",
+    "rescue layout 1920x800",
+    "rescue layout 1024x768",
+    "rescue layout 768x1024",
+    "rescue layout 390x844",
+    "rescue layout 360x800",
+    "rescue map shelter layer toggle",
+    "admin real Clerk ticket sign-in and dashboard",
+    "admin layout 1920x800",
+    "admin layout 1024x768",
+    "admin layout 768x1024",
+    "admin layout 390x844",
+    "admin layout 360x800",
+    "Delete confirmation cancel preserves evidence",
+    "Protected real evidence opens in new tab",
+    "Confirmed delete pending state and refreshed deleted label"
+  ],
+  "failed": [],
+  "console_errors": [],
+  "page_errors": []
+}

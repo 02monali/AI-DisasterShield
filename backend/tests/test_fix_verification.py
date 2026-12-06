@@ -10,10 +10,10 @@ from PIL import Image
 from test_disastershield_regression import BASE_URL, api, auth, records
 
 
-def test_health_readiness_details():
+def test_public_health_is_minimal():
     response = requests.get(BASE_URL + '/api/health', timeout=30)
     assert response.status_code == 200
-    assert response.json()['checks'] == {'database': 'ready', 'authentication': 'configured'}
+    assert response.json() == {'status': 'operational'}
 
 
 def test_map_and_nearby_privacy(auth):

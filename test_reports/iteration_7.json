@@ -1,0 +1,61 @@
+{
+  "summary": "Targeted security retest passed: 15/15 backend cases, 10/10 grouped authenticated browser checks, Ruff, and frontend production build. All three reported concurrency/metadata defects and Citizen/Rescue deleted-evidence rendering verified fixed. No application code changed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "Evidence storage lifecycle",
+        "issue": "Known unchanged limitation: application deletion revokes access but retains physical provider bytes (storage_object_retained=true). One new 77-byte test object remains; exact path is recorded in iteration7_storage_objects.json. Its file/incident/audit metadata was cleaned by exact IDs."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_security_retest.py",
+    "/app/tests/iteration7_support.py",
+    "/app/tests/iteration7_ui.py",
+    "/app/test_reports/pytest/iteration7_security.xml",
+    "/app/test_reports/pytest/iteration7_postlint.xml",
+    "/app/test_reports/iteration7_backend.log",
+    "/app/test_reports/iteration7_postlint.log",
+    "/app/test_reports/iteration7_ui.json",
+    "/app/test_reports/iteration7_cleanup.json",
+    "/app/test_reports/iteration7_storage_objects.json",
+    "/app/test_reports/iteration7_ruff.log",
+    "/app/test_reports/iteration7_build.log"
+  ],
+  "action_items": [
+    "No further fixes needed for the targeted defects.",
+    "Keep application-access revocation distinct from physical object erasure; arrange supported provider-side lifecycle cleanup for the exact retained test object if physical removal is required."
+  ],
+  "critical_code_review_comments": [
+    "Webhook insert now catches DuplicateKeyError. Eight simultaneous valid identical X-Webhook-Id POSTs all returned 202: exactly one duplicate=false and seven duplicate=true; one unique cron_runs document and exactly one real retention processing invocation, with no duplicate audit writes. Repeated successfully after a test-only import-order correction.",
+    "Global retention endpoint was exercised through the actual ASGI route with real MongoDB in an isolated TEST_ database, not over public ingress: running global retention on shared user data would violate test safety. Authentication secret and production handler were unchanged; only the database handle was redirected and an observing wrapper counted real processing invocations. No API responses or storage integrations were MOCKED.",
+    "Pagination processed 511 eligible records across three 250-record pages: first 251 had missing file metadata, remaining 260 had valid file metadata. All valid files were deleted and audited once; all missing records were terminally marked retention_file_metadata_missing and audited once. Second run returned deleted_count=0 and failed_count=0 without repeating missing-file failures. An additional 89-day resolved record remained untouched; 91-day records were processed.",
+    "Public create -> resolve -> assign -> GET verified dispatching and resolved_at absent; resolve -> unassign -> GET verified verified and resolved_at absent. Both resolutions persisted timestamps before reopening.",
+    "Eight concurrent real public administrator DELETE requests returned all 200, exactly one deleted and seven already_deleted, one identical deletion timestamp and one evidence.access_revoked audit record. Citizen and rescue deletion attempts returned 403; all three roles downloaded the image before deletion and received 404 afterward. Sequential repeated deletion preserved the timestamp.",
+    "Real Clerk ticket sessions loaded all three dashboards. Citizen personal report and Rescue assigned report displayed exactly Evidence deleted by policy with no View evidence or deletion control, initially and after reload. Administrator deleted state and access-control tab also passed. No page/console errors or new design issues found in this focused desktop retest.",
+    "Compact smoke passed public overview/health, anonymous protection, real role identities/dashboards, citizen admin denial, map/users data, invalid report input, exact-origin credentialed CORS, foreign/null origin rejection, forbidden preflight headers, issuer/authorized-party JWT checks, and 02:15 Asia/Kolkata schedule contract. JWT signing-key lookup was MOCKED only in signed-token unit cases; real auth/API/browser flows were not MOCKED.",
+    "Ruff and production build passed. New regression test initially needed import sorting only; corrected without changing functionality and isolated concurrency/pagination case reran green. Nonblocking FastAPI on_event and Node fs.F_OK deprecation warnings remain. Costly AI/multilingual and all viewport combinations were intentionally not repeated per request."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_security_retest.py",
+    "/app/tests/iteration7_support.py",
+    "/app/tests/iteration7_ui.py",
+    "/app/test_reports/iteration_7.json"
+  ],
+  "success_rate": {
+    "backend": "100% (15/15 unique cases; isolated concurrency/pagination additionally rerun green)",
+    "frontend": "100% (10/10 grouped authenticated checks; production build passed)"
+  },
+  "test_credentials": "Read documented preview identities before authentication. Created three API sessions and three browser ticket sessions; all six revoked and independently GET-verified revoked. Private auth file removed. No secrets printed.",
+  "seed_data_creation": "No seed/reset/migration, database drop, or unfiltered deletion. Created two TEST_ public reports and one uploaded TEST_ PNG, plus exact TEST_ records in two isolated database runs. All created incident/file/audit/cron documents removed using exact identifiers and verified absent. Existing data was not changed. One physical storage object remains as documented; ordinary role rate-limit counters expire normally.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "All requested targeted fixes pass. Use iteration7_support.py setup/test, iteration7_ui.py, then iteration7_support.py cleanup for repeat runs; avoid unsafe existing test_retention_cron_auth_and_idempotency against shared database. Webhook concurrency and bulk retention intentionally use isolated real MongoDB/ASGI rather than public ingress. All six sessions already revoked and private auth removed. No need to rerun expensive AI or viewport suites unless related code changes. Exact retained storage object is in iteration7_storage_objects.json.",
+  "rca of the issue": "Verified fixes address original causes: unique insert plus DuplicateKeyError handling eliminates webhook check-then-insert 500 races; assignment/unassignment now $unset resolved_at; soft-delete matched_count gates downstream incident updates/audits so only the winning delete emits an audit. Sorted keyset pagination moves beyond 250 records and terminal missing-metadata marking removes permanent failures from future eligibility. Citizen/Rescue now gate EvidenceButton on absence of evidence_deleted_at."
+}

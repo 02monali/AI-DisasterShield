@@ -1,0 +1,9 @@
+crons:
+  - name: evidence-retention
+    description: "Revokes access to evidence 90 days after an incident is resolved"
+    cron: "15 2 * * *"
+    timezone: "Asia/Kolkata"
+    endpoint: "{{BASE_URL}}/api/cron/evidence-retention"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    method: POST
+    enabled: true

@@ -9,6 +9,12 @@ EMERGENT_KEY = os.environ.get("EMERGENT_LLM_KEY")
 APP_NAME = "ai-disastershield"
 storage_key = None
 
+CONTENT_EXTENSIONS = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+}
+
 
 def init_storage(force: bool = False):
     global storage_key
@@ -22,8 +28,10 @@ def init_storage(force: bool = False):
     return storage_key
 
 
-def put_object(user_id: str, filename: str, data: bytes, content_type: str) -> dict:
-    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else "bin"
+def put_object(user_id: str, data: bytes, content_type: str) -> dict:
+    ext = CONTENT_EXTENSIONS.get(content_type)
+    if not ext:
+        raise ValueError("Unsupported verified content type")
     path = f"{APP_NAME}/uploads/{user_id}/{uuid.uuid4()}.{ext}"
     key = init_storage()
     response = requests.put(
@@ -41,7 +49,11 @@ def put_object(user_id: str, filename: str, data: bytes, content_type: str) -> d
             timeout=120,
         )
     response.raise_for_status()
-    return response.json()
+    result = response.json()
+    expected_prefix = f"{APP_NAME}/uploads/{user_id}/"
+    if not result.get("path", "").startswith(expected_prefix):
+        raise RuntimeError("Storage returned an unexpected object path")
+    return result
 
 
 def get_object(path: str) -> tuple[bytes, str]:

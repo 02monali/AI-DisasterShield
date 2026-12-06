@@ -1,0 +1,82 @@
+{
+  "summary": "Independent security verification: all 45 existing backend cases passed; 11 additional unique checks yielded 9 passes and 2 reproducible application failures (54/56 final unique cases). Real Clerk role dashboards, administrator evidence deletion, 15 role/viewport layouts, map toggles and public smoke passed. Ruff and production build passed. No application code changed.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/cron/evidence-retention",
+        "issue": "Concurrent identical X-Webhook-Id deliveries are not idempotent: four simultaneous requests produced [500,500,500,202], and independent retry produced [202,500,202,500]. Reproduced with actual endpoint and real MongoDB unique run_id index in isolated TEST_ database, not against shared data. find_one followed by insert_one races; DuplicateKeyError is unhandled.",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "PATCH /api/incidents/{id}/assign",
+        "issue": "Resolving a TEST_ incident then assigning/unassigning reopens it as dispatching/verified without clearing resolved_at. Reproduced through public API and GET persistence verification. Status endpoint clears resolved_at correctly; assignment endpoint omits $unset. Current retention status filter prevents immediate deletion, but resolution metadata is incorrect."
+      },
+      {
+        "endpoint": "Evidence storage lifecycle",
+        "issue": "Deletion revokes application access, not physical object bytes. All roles receive 404 after deletion; storage_object_retained=true accurately records limitation. Thirteen real test objects remain in managed storage; exact paths recorded in iteration6_storage_objects.json. Backend and UI test metadata/audit references were removed by exact IDs."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/tests/test_security_independent.py",
+    "/app/tests/iteration6_support.py",
+    "/app/tests/iteration6_ui.py",
+    "/app/test_reports/pytest/iteration6_batch1.xml",
+    "/app/test_reports/pytest/iteration6_batch2.xml",
+    "/app/test_reports/pytest/iteration6_batch3.xml",
+    "/app/test_reports/pytest/iteration6_extra.xml",
+    "/app/test_reports/pytest/iteration6_race_retry.xml",
+    "/app/test_reports/iteration6_backend.log",
+    "/app/test_reports/iteration6_extra.log",
+    "/app/test_reports/iteration6_race_retry.log",
+    "/app/test_reports/iteration6_ui.json",
+    "/app/test_reports/iteration6_cleanup.json",
+    "/app/test_reports/iteration6_storage_objects.json",
+    "/app/test_reports/iteration6_ruff.log",
+    "/app/test_reports/iteration6_build.log"
+  ],
+  "action_items": [
+    "Make cron run claiming atomic (upsert/$setOnInsert or handle DuplicateKeyError as duplicate) and rerun concurrent identical-delivery test.",
+    "Clear resolved_at on assignment/unassignment transitions that reopen incidents; rerun public create-resolve-reassign-GET check.",
+    "Code-review follow-up: CitizenDashboard.js:33 and RescueDashboard.js:22 always pass photo_id to EvidenceButton even when evidence_deleted_at exists. After reload they will still advertise unavailable evidence. Apply deleted-state rendering consistently; post-deletion Citizen/Rescue rendering was not browser-tested.",
+    "Keep physical retention limitation explicit; use supported provider-side lifecycle cleanup for exact retained test objects.",
+    "Update QUALITY_REPORT.md: health no longer returns authentication checks, and issuer/authorized-party hardening is no longer pending.",
+    "Avoid the existing shared-database retention test in future runs; use isolated retention test instead."
+  ],
+  "critical_code_review_comments": [
+    "server.py:439-448: check-then-insert webhook idempotency races under real MongoDB uniqueness enforcement; tested twice, both failed with 500 responses.",
+    "server.py:390-402: assignment changes status but does not clear resolved_at; public regression reproduced three times. Stop re-running until fixed.",
+    "server.py:183-207: soft deletion also uses read/check/update without checking matched_count; concurrent deletions may duplicate audit records and timestamps. Source-review concern, not concurrency-tested.",
+    "server.py:215-229: retention processes only 1000 candidates and leaves missing-file failures eligible. A large permanent failure backlog can repeatedly occupy the batch; pagination/retry accounting merits review. Not load-tested.",
+    "Decoded PNG/JPEG/WEBP with slash/dot-segment/fake-extension names stored under authenticated user UUID paths with verified extensions and downloaded byte-for-byte.",
+    "Real Citizen/Rescue/Admin API and browser session tokens passed. Wrong issuer and unauthorized party rejected with 401 in signed-token unit tests; trusted/missing azp accepted. Signing-key lookup was MOCKED for these unit tests only; no live API response/integration was MOCKED.",
+    "Current-origin CORS exact allow-origin and credentials passed; foreign/null origins had no allow-origin; unsupported header returned 400. Methods exclude PUT. Public health returned exactly status=operational; database failure returned 503 with MOCKED database failure only.",
+    "Administrator-only manual deletion passed citizen/rescue 403, administrator success, repeat idempotency, all-role immediate 404, file/incident timestamps, actor/reason/retained-object metadata, and single audit record. Isolated real-database retention proved 91-day deletion, 89-day preservation, missing/wrong secret 401, valid 202 and sequential duplicate handling. Daily 02:15 Asia/Kolkata cron configuration passed. Did not simulate a full 24-hour scheduler dispatch or prove immediate acknowledgement under heavy load.",
+    "All existing emergency creation, persistence, status/assignment, role permissions, map/privacy, image validation and real English/Hindi/Marathi assistant tests passed. Browser ticket sign-in passed all roles; password sign-in challenge/account sign-up were not independently rerun.",
+    "Browser: 23 grouped authenticated checks passed, including all requested five viewport sizes for all three dashboards. Protected evidence popup, confirmation cancel/accept, disabled Deleting state, refreshed deleted label, absence of Citizen/Rescue delete controls, and map shelter toggles passed. No page or console errors. Public desktop smoke passed separately. Production build and backend Ruff passed.",
+    "Harness corrections: initial collection path/import errors fixed; two additional unit cases initially failed imports and passed after test-only sys.path setup. Existing live retention test was inadvertently included once because collector hook captured items before deselection; corrected explicit filtering. Audit verified zero unrelated retention-policy mutations during this run. Do not run it again against shared database."
+  ],
+  "updated_files": [
+    "/app/tests/test_security_independent.py",
+    "/app/tests/iteration6_support.py",
+    "/app/tests/iteration6_ui.py",
+    "/app/test_reports/iteration_6.json"
+  ],
+  "success_rate": {
+    "backend": "96.4% (54/56 final unique cases; 45/45 existing tests passed; initial import-only failures superseded by passing reruns)",
+    "frontend": "100% (23 authenticated grouped checks plus public smoke; production build passed)"
+  },
+  "test_credentials": "Read /app/memory/test_credentials.md before auth. Used documented preview identities only; no tokens/passwords logged. Three API sessions plus three browser sessions revoked and independently GET-verified revoked. Temporary private auth file removed.",
+  "seed_data_creation": "No seed/reset/migration or unfiltered deletion executed. Created TEST_ descriptions and isolated TEST_ records only; deleted records by returned exact IDs. No unrelated retention audit mutations detected. Shared preview rate-limit counters were exercised and left to expire normally. Thirteen physical storage objects remain because provider has no supported deletion API. Isolated test database collections contain no remaining test documents.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Do not overwrite legacy iteration4/5 artifacts. iteration6_support.py test now explicitly excludes unsafe shared retention test. Full-run XML batch3 contains initial import failures; iteration6_extra.xml supersedes them. Two true failures remain: assignment resolved_at and concurrent cron delivery. Test only these after fixes; no need to repeat all costly integrations. All created sessions revoked. Browser pipeline uses Playwright installed for testing only. Follow up Citizen/Rescue deleted evidence rendering as source-review concern, not yet browser-confirmed.",
+  "rca of the issue": "Cron: concurrent find_one calls observe no run, then all attempt insert_one; unique run_id index raises unhandled DuplicateKeyError for losers, yielding HTTP 500. Reproduce with four ASGI POSTs sharing X-Webhook-Id against isolated real MongoDB. Fix atomically claim once or catch duplicate-key and return accepted duplicate. Reopening: assignment endpoint sets status to dispatching/verified but unlike status endpoint never unsets resolved_at. Reproduce create -> resolve -> unassign -> GET; stale timestamp persists."
+}

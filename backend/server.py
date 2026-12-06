@@ -4,6 +4,7 @@ import io
 import json
 import logging
 import os
+import hmac
 import uuid
 from contextlib import suppress
 from datetime import UTC, datetime, timedelta
@@ -15,12 +16,13 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 from emergentintegrations.llm.chat import LlmChat, StreamDone, TextDelta, UserMessage
-from fastapi import APIRouter, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.responses import Response, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
+from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
 
 try:
@@ -56,10 +58,13 @@ INDEXES = {
     "files": [IndexModel([("id", ASCENDING)], unique=True, name="file_id_unique"), IndexModel([("owner_id", ASCENDING)], name="file_owner")],
     "chat_messages": [IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="chat_user_created")],
     "rate_limits": [IndexModel([("id", ASCENDING)], unique=True, name="rate_limit_id_unique"), IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="rate_limit_expiry")],
+    "audit_logs": [IndexModel([("created_at", DESCENDING)], name="audit_created"), IndexModel([("resource_id", ASCENDING), ("created_at", DESCENDING)], name="audit_resource")],
+    "cron_runs": [IndexModel([("run_id", ASCENDING)], unique=True, name="cron_run_unique"), IndexModel([("created_at", DESCENDING)], name="cron_created")],
 }
 
 MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 MAX_IMAGE_PIXELS = 25_000_000
+EVIDENCE_RETENTION_DAYS = 90
 INCIDENT_MAP_PROJECTION = {
     "_id": 0,
     "id": 1,
@@ -111,6 +116,15 @@ class ChatIn(BaseModel):
     conversation_id: str = Field(default_factory=lambda: str(uuid.uuid4()), max_length=80)
 
 
+class CronEnvelope(BaseModel):
+    event: str = Field(pattern="^schedule\\.triggered$")
+    schedule_id: str = Field(min_length=1, max_length=80)
+    run_id: str = Field(min_length=1, max_length=160)
+    dispatch_time: str
+    job_id: str | None = None
+    data: None = None
+
+
 def utc_now() -> str:
     return datetime.now(UTC).isoformat()
 
@@ -155,6 +169,94 @@ async def enforce_rate_limit(user_id: str, action: str, limit: int, window_secon
         raise HTTPException(status_code=429, detail="Too many requests. Please wait before trying again.", headers={"Retry-After": str(window_seconds)})
 
 
+async def record_audit(action: str, resource_id: str, actor_id: str, details: dict | None = None) -> None:
+    await db.audit_logs.insert_one({
+        "id": str(uuid.uuid4()),
+        "action": action,
+        "resource_type": "evidence",
+        "resource_id": resource_id,
+        "actor_id": actor_id,
+        "details": details or {},
+        "created_at": utc_now(),
+    })
+
+
+async def soft_delete_evidence(file_id: str, actor_id: str, reason: str) -> dict:
+    now = utc_now()
+    record = await db.files.find_one({"id": file_id}, {"_id": 0})
+    if not record:
+        raise HTTPException(status_code=404, detail="Evidence not found")
+    if record.get("is_deleted"):
+        return {"file_id": file_id, "status": "already_deleted", "deleted_at": record.get("deleted_at")}
+    incident = await db.incidents.find_one({"photo_id": file_id}, {"_id": 0, "id": 1})
+    result = await db.files.update_one(
+        {"id": file_id, "is_deleted": False},
+        {"$set": {
+            "is_deleted": True,
+            "deleted_at": now,
+            "deleted_by": actor_id,
+            "deletion_reason": reason,
+            "storage_object_retained": True,
+        }},
+    )
+    if not result.matched_count:
+        current = await db.files.find_one({"id": file_id}, {"_id": 0, "deleted_at": 1})
+        return {"file_id": file_id, "status": "already_deleted", "deleted_at": current.get("deleted_at") if current else None}
+    if incident:
+        await db.incidents.update_one(
+            {"id": incident["id"]},
+            {"$set": {"evidence_deleted_at": now, "evidence_deletion_reason": reason, "updated_at": now}},
+        )
+    await record_audit("evidence.access_revoked", file_id, actor_id, {"reason": reason, "incident_id": incident.get("id") if incident else None})
+    return {"file_id": file_id, "status": "deleted", "deleted_at": now}
+
+
+async def process_evidence_retention(run_id: str) -> None:
+    cutoff = (datetime.now(UTC) - timedelta(days=EVIDENCE_RETENTION_DAYS)).isoformat()
+    deleted = 0
+    failed = 0
+    try:
+        last_id = ""
+        while True:
+            incidents = await db.incidents.find(
+                {
+                    "id": {"$gt": last_id},
+                    "status": "resolved",
+                    "resolved_at": {"$lte": cutoff},
+                    "photo_id": {"$type": "string"},
+                    "evidence_deleted_at": {"$exists": False},
+                },
+                {"_id": 0, "id": 1, "photo_id": 1},
+            ).sort("id", ASCENDING).limit(250).to_list(250)
+            if not incidents:
+                break
+            for incident in incidents:
+                last_id = incident["id"]
+                try:
+                    result = await soft_delete_evidence(incident["photo_id"], "retention-policy", "resolved_incident_90_day_retention")
+                    if result["status"] in {"deleted", "already_deleted"}:
+                        deleted += 1
+                except HTTPException as exc:
+                    failed += 1
+                    if exc.status_code == 404:
+                        now = utc_now()
+                        await db.incidents.update_one(
+                            {"id": incident["id"], "evidence_deleted_at": {"$exists": False}},
+                            {"$set": {"evidence_deleted_at": now, "evidence_deletion_reason": "retention_file_metadata_missing", "updated_at": now}},
+                        )
+                        await record_audit("evidence.retention_metadata_missing", incident["photo_id"], "retention-policy", {"incident_id": incident["id"]})
+        await db.cron_runs.update_one(
+            {"run_id": run_id},
+            {"$set": {"status": "completed", "completed_at": utc_now(), "deleted_count": deleted, "failed_count": failed}},
+        )
+    except Exception as exc:
+        logger.error("Evidence retention run failed: %s", exc)
+        await db.cron_runs.update_one(
+            {"run_id": run_id},
+            {"$set": {"status": "failed", "completed_at": utc_now(), "failed_count": failed + 1}},
+        )
+
+
 async def ensure_indexes():
     for collection, models in INDEXES.items():
         for model in models:
@@ -170,11 +272,7 @@ async def health():
         await db.command("ping")
     except Exception:
         raise HTTPException(status_code=503, detail="Database readiness check failed")
-    return {
-        "status": "operational",
-        "service": "AI DisasterShield",
-        "checks": {"database": "ready", "authentication": "configured" if os.environ.get("CLERK_SECRET_KEY") else "unavailable"},
-    }
+    return {"status": "operational"}
 
 
 @api_router.get("/public/overview")
@@ -263,12 +361,12 @@ async def create_incident(
         if not detected_type or detected_type != photo.content_type:
             raise HTTPException(status_code=422, detail="Photo content does not match a valid JPG, PNG or WEBP image")
         try:
-            stored = await asyncio.to_thread(put_object, member["user_id"], photo.filename, data, photo.content_type)
+            stored = await asyncio.to_thread(put_object, member["user_id"], data, detected_type)
         except Exception as exc:
             logger.error("Photo upload failed: %s", exc)
             raise HTTPException(status_code=503, detail="Photo storage is temporarily unavailable")
         photo_id = str(uuid.uuid4())
-        file_doc = {"id": photo_id, "owner_id": member["user_id"], "storage_path": stored["path"], "original_filename": photo.filename, "content_type": photo.content_type, "size": stored.get("size", len(data)), "is_deleted": False, "created_at": utc_now()}
+        file_doc = {"id": photo_id, "owner_id": member["user_id"], "storage_path": stored["path"], "original_filename": photo.filename, "content_type": detected_type, "size": stored.get("size", len(data)), "is_deleted": False, "retention_days": EVIDENCE_RETENTION_DAYS, "created_at": utc_now()}
         await db.files.insert_one(file_doc)
     incident_id = f"DS-{datetime.now(UTC).year}-{uuid.uuid4().hex[:6].upper()}"
     incident = {"id": incident_id, "disaster_type": disaster_type, "description": description, "location_name": location_name, "latitude": latitude, "longitude": longitude, "severity": severity, "status": "reported", "verified": False, "reporter_id": member["user_id"], "reporter_name": member.get("name"), "assigned_team_id": None, "photo_id": photo_id, "created_at": utc_now(), "updated_at": utc_now(), "data_origin": "user_report"}
@@ -295,7 +393,12 @@ async def update_incident_status(incident_id: str, body: IncidentStatusIn, membe
     update = {"status": body.status, "updated_at": utc_now()}
     if body.status in {"verified", "dispatching", "in_progress", "resolved"}:
         update["verified"] = True
-    result = await db.incidents.update_one({"id": incident_id, **scope}, {"$set": update})
+    operation: dict = {"$set": update}
+    if body.status == "resolved":
+        update["resolved_at"] = utc_now()
+    else:
+        operation["$unset"] = {"resolved_at": ""}
+    result = await db.incidents.update_one({"id": incident_id, **scope}, operation)
     if not result.matched_count:
         raise HTTPException(status_code=404, detail="Incident not found")
     return await db.incidents.find_one({"id": incident_id}, {"_id": 0})
@@ -310,7 +413,7 @@ async def assign_incident(incident_id: str, body: AssignmentIn, member: dict = D
         update = {"assigned_team_id": body.team_id, "status": "dispatching", "verified": True, "updated_at": utc_now()}
     else:
         update = {"assigned_team_id": None, "status": "verified", "verified": True, "updated_at": utc_now()}
-    result = await db.incidents.update_one({"id": incident_id}, {"$set": update})
+    result = await db.incidents.update_one({"id": incident_id}, {"$set": update, "$unset": {"resolved_at": ""}})
     if not result.matched_count:
         raise HTTPException(status_code=404, detail="Incident not found")
     return await db.incidents.find_one({"id": incident_id}, {"_id": 0})
@@ -330,6 +433,38 @@ async def download_file(file_id: str, member: dict = Depends(current_member)):
         raise HTTPException(status_code=404, detail="File not found")
     data, content_type = await asyncio.to_thread(get_object, record["storage_path"])
     return Response(content=data, media_type=record.get("content_type", content_type))
+
+
+@api_router.delete("/files/{file_id}")
+async def delete_evidence(file_id: str, admin: dict = Depends(require_role("administrator"))):
+    await enforce_rate_limit(admin["user_id"], "file:delete", limit=20, window_seconds=300)
+    return await soft_delete_evidence(file_id, admin["user_id"], "administrator_manual_deletion")
+
+
+@api_router.post("/cron/evidence-retention", status_code=202)
+async def evidence_retention_cron(
+    body: CronEnvelope,
+    background_tasks: BackgroundTasks,
+    authorization: str | None = Header(default=None),
+    webhook_id: str | None = Header(default=None, alias="X-Webhook-Id"),
+):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    expected = os.environ.get("WEBHOOK_CRON_SECRET", "")
+    supplied = authorization[7:] if authorization and authorization.lower().startswith("bearer ") else ""
+    if not expected or not supplied or not hmac.compare_digest(supplied, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized")
+    run_id = webhook_id or body.run_id
+    try:
+        await db.cron_runs.insert_one({
+            "run_id": run_id,
+            "schedule_id": body.schedule_id,
+            "status": "queued",
+            "created_at": utc_now(),
+        })
+    except DuplicateKeyError:
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(process_evidence_retention, run_id)
+    return {"accepted": True, "duplicate": False}
 
 
 @api_router.post("/risk/assessments", status_code=201)
@@ -409,7 +544,16 @@ async def assistant_chat(body: ChatIn, member: dict = Depends(current_member)):
 
 app.include_router(api_router)
 app.include_router(clerk_router)
-app.add_middleware(CORSMiddleware, allow_credentials=True, allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","), allow_methods=["*"], allow_headers=["*"])
+cors_origins = [origin.strip().rstrip("/") for origin in os.environ["CORS_ORIGINS"].split(",") if origin.strip()]
+if not cors_origins or "*" in cors_origins:
+    raise RuntimeError("CORS_ORIGINS must contain explicit trusted origins")
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=True,
+    allow_origins=cors_origins,
+    allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Webhook-Id", "X-Webhook-Timestamp"],
+)
 
 
 @app.on_event("startup")

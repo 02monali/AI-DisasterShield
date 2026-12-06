@@ -53,6 +53,15 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - Improved sticky map navigation, mobile triage affordance, gateway/directory recovery and pending action feedback.
 - Final independent verification: **37/37 backend tests, 15/15 browser groups and production build passed**.
 
+## Security Remediation Pass — 2026-12-06
+- Derived evidence object extensions exclusively from decoded image content and validated returned user-scoped paths.
+- Pinned Clerk JWTs to the managed issuer and trusted application origin.
+- Replaced wildcard CORS with the current-app-only origin allowlist and restricted methods/headers.
+- Added Administrator-only audited evidence access deletion and automatic 90-day resolved-incident retention.
+- Added a protected, idempotent daily retention webhook and platform schedule.
+- Reduced public health output to minimal status while preserving database readiness gating.
+- Independent post-fix result: **15/15 backend and 10/10 authenticated UI checks passed**; final audit found no Critical/High/Medium functional vulnerabilities.
+
 ## API Surface
 ### Public
 - `GET /api/health`
@@ -65,6 +74,7 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - `POST /api/incidents`
 - `GET /api/incidents/{incident_id}`
 - `GET /api/files/{file_id}/download`
+- `DELETE /api/files/{file_id}` (Administrator)
 - `GET /api/assistant/history`
 - `POST /api/assistant/chat` (SSE)
 
@@ -77,6 +87,7 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - `POST /api/risk/assessments`
 - `GET /api/users`
 - `PATCH /api/users/{user_id}/role`
+- `POST /api/cron/evidence-retention` (private scheduled webhook)
 
 ## Working Frontend Routes
 - `/` public experience
@@ -95,14 +106,16 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - Final quality report: `/app/memory/QUALITY_REPORT.md`.
 - Final machine report: `/app/test_reports/iteration_4.json` with no backend, frontend, integration or design defects.
 - Post-lint report: `/app/test_reports/iteration_5.json` confirms Ruff, 19/19 focused backend checks, 4/4 browser checks and the production build pass.
+- Security verification: `/app/test_reports/iteration_7.json`.
+- Security remediation report: `/app/memory/SECURITY_REPORT.md`.
 
 ## Remaining Limitations
 - Weather records are demonstration data by design and must not be presented as live observations.
 - Risk assessments are transparent weighted rules, not trained predictive ML forecasts.
 - Shelter/rescue records are realistic demonstration records until connected to an authoritative operational source.
 - Clerk can request a new-device email verification challenge during preview password automation; this is expected managed-auth behavior.
-- Formal security sign-off still requires an explicit Clerk JWT issuer/authorized-party allowlist review.
-- Managed object storage currently has no supported delete operation; exact retained test-object paths are documented for supported cleanup.
+- Managed object storage has no supported physical-delete operation; application deletion revokes access and records the retained-object limitation.
+- Optional defense-in-depth work remains for global browser security headers and timestamp-bound webhook signatures.
 
 ## Prioritized Backlog
 ### P0 — Before operational field use

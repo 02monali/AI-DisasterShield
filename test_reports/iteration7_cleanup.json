@@ -1,0 +1,28 @@
+{
+  "sessions": [
+    "sess_3N655gIaMQ3V5ZkzSdZY1Vf0i1n",
+    "sess_3N655l7pGaCRvdYorY4yez5a0aO",
+    "sess_3N655pmt4FeLfXI88IV5JzHLhIx"
+  ],
+  "browser_sessions": [
+    "sess_3N659fUbfMzvAtJW1TMEl8pxH0t",
+    "sess_3N65AJrCZzYHMlEF8i0qrJFGUgb",
+    "sess_3N65B27VrM0HrOOgqzGdlVPaH35"
+  ],
+  "incidents": [
+    "DS-2026-0C0232",
+    "DS-2026-060EE1"
+  ],
+  "files": [
+    "3aa4da78-bb6a-4e7b-b01c-e9e425a5222f"
+  ],
+  "verified_session_states": [
+    "revoked",
+    "revoked",
+    "revoked",
+    "revoked",
+    "revoked",
+    "revoked"
+  ],
+  "exact_metadata_cleanup_verified": true
+}

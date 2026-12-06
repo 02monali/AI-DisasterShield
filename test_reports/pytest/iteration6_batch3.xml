@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="3" skipped="0" tests="12" time="14.861" timestamp="2026-12-06T10:48:32.437573+00:00" hostname="agent-env-4a06080b-044c-49e2-9d2c-d1d906261ec9"><testcase classname="tests.test_security_improvements" name="test_admin_only_evidence_deletion" time="1.288" /><testcase classname="tests.test_security_improvements" name="test_retention_cron_auth_and_idempotency" time="0.365" /><testcase classname="tests.test_security_improvements" name="test_public_health_is_minimal" time="0.124" /><testcase classname="" name="test_malicious_filename_full_download[PNG-png-image/png]" time="0.655" /><testcase classname="" name="test_malicious_filename_full_download[JPEG-jpg-image/jpeg]" time="1.090" /><testcase classname="" name="test_malicious_filename_full_download[WEBP-webp-image/webp]" time="0.674" /><testcase classname="" name="test_reopen_by_assignment_clears_resolved_timestamp" time="1.140"><failure message="AssertionError: Assignment reopens incident but retains stale resolved_at&#10;assert 'resolved_at' not in {'id': 'DS-2026-FDEAA9', 'disaster_type': 'Other', 'description': 'TEST_Independent resolved assignment reopening', 'location_name': 'TEST_Security', ...}">tests/test_security_independent.py:52: in test_reopen_by_assignment_clears_resolved_timestamp
+    assert 'resolved_at' not in saved, 'Assignment reopens incident but retains stale resolved_at'
+E   AssertionError: Assignment reopens incident but retains stale resolved_at
+E   assert 'resolved_at' not in {'id': 'DS-2026-FDEAA9', 'disaster_type': 'Other', 'description': 'TEST_Independent resolved assignment reopening', 'location_name': 'TEST_Security', ...}</failure></testcase><testcase classname="" name="test_cors_matrix" time="0.496" /><testcase classname="" name="test_health_database_failure_is_503" time="0.006"><failure message="ModuleNotFoundError: No module named 'authz'">backend/server.py:31: in &lt;module&gt;
+    from backend.seed_data import seed_demo_data
+backend/seed_data.py:3: in &lt;module&gt;
+    from risk_engine import calculate_risk
+E   ModuleNotFoundError: No module named 'risk_engine'
+
+During handling of the above exception, another exception occurred:
+tests/test_security_independent.py:70: in test_health_database_failure_is_503
+    from backend import server
+backend/server.py:34: in &lt;module&gt;
+    from authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
+E   ModuleNotFoundError: No module named 'authz'</failure></testcase><testcase classname="" name="test_retention_and_cron_isolated" time="0.007"><failure message="ModuleNotFoundError: No module named 'authz'">backend/server.py:31: in &lt;module&gt;
+    from backend.seed_data import seed_demo_data
+backend/seed_data.py:3: in &lt;module&gt;
+    from risk_engine import calculate_risk
+E   ModuleNotFoundError: No module named 'risk_engine'
+
+During handling of the above exception, another exception occurred:
+tests/test_security_independent.py:79: in test_retention_and_cron_isolated
+    from backend import server
+backend/server.py:34: in &lt;module&gt;
+    from authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
+E   ModuleNotFoundError: No module named 'authz'</failure></testcase><testcase classname="tests.test_rate_limit_verification" name="test_mongo_throttle_exact_boundaries" time="0.050" /><testcase classname="tests.test_rate_limit_verification" name="test_public_download_throttle_and_other_user_isolation" time="8.891" /></testsuite></testsuites>
