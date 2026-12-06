@@ -112,3 +112,4 @@ android-sdk/
 *.env
 credentials.json
 .credentials
+frontend/node_modules/.cache/default-development/0.pack
