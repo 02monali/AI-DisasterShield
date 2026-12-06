@@ -18,6 +18,14 @@ node_modules/
 
 # Testing
 /coverage
+.pytest_cache/
+**/.pytest_cache/
+htmlcov/
+*.coverage
+coverage.xml
+junit*.xml
+test_reports/
+/tests/
 
 # Next.js
 /.next/
@@ -42,6 +50,9 @@ dist
 *token.json*
 *credentials.json*
 **/.private_auth.json
+**/*private*auth*.json
+**/*service-account*.json
+**/*api-key*.json
 
 # Logs and debug files
 npm-debug.log*
@@ -53,6 +64,13 @@ dump.rdb
 # System files
 .DS_Store
 *.pem
+*.key
+*.p12
+*.pfx
+**/credentials.json
+**/token.json
+**/*credentials*.json
+**/*token*.json
 
 # Python
 __pycache__/
@@ -91,3 +109,6 @@ android-sdk/
 
 # overlay black-box crash/user-report dumps — session data, never history
 **/.emergent/recordings/
+*.env
+credentials.json
+.credentials

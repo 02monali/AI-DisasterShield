@@ -1,0 +1,41 @@
+name: Pre-release checks
+
+on:
+  pull_request:
+  push:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - name: Verify release hygiene
+        run: python scripts/verify_release_hygiene.py
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+      - name: Run isolated backend suite
+        env:
+          PYTHON_DOTENV_DISABLED: "1"
+        run: pytest
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: yarn install --frozen-lockfile
+      - name: Run isolated frontend suite
+        working-directory: frontend
+        run: CI=true yarn test --watchAll=false
+      - name: Audit frontend dependencies
+        working-directory: frontend
+        run: yarn audit --level high
+      - name: Build frontend
+        working-directory: frontend
+        run: yarn build
+      - name: Verify built release hygiene
+        run: python scripts/verify_release_hygiene.py

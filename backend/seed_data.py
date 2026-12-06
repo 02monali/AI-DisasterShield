@@ -1,6 +1,9 @@
 from datetime import UTC, datetime
 
-from risk_engine import calculate_risk
+try:
+    from backend.risk_engine import calculate_risk
+except ModuleNotFoundError:
+    from risk_engine import calculate_risk
 
 
 async def seed_demo_data(db):

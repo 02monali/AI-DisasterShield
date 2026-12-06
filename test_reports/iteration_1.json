@@ -1,111 +1,80 @@
 {
-  "summary": "Independent public-preview regression: 17/19 API cases passed; one additional risk-engine unit test failed (17/20 total). All three role dashboards, real managed PNG upload/download, owner/assigned-team authorization, assignment/status persistence, risk persistence, and real English/Hindi/Marathi Terra streams passed. Desktop and 390px layouts fit tested viewports. Confirmed UI validation crash, broken Map navigation, ineffective Unassigned option, and indefinite wrong-role loading. No application code modified.",
+  "summary": "Default isolated backend suite passed 8/8, including a second run with outbound socket connects forbidden. Frontend component tests passed 3/3; read-only landing checks passed at 1920x800, 1024x768 and 390x844. Build, Ruff, Python compilation, pip check and dependency audit passed. Additional release/startup verification found 5 failures out of 7 checks; pre-release sign-off remains blocked. No application functionality was modified.",
   "backend_issues": {
-    "critical": [],
+    "critical": [
+      {
+        "endpoint": "CI / backend/tests_isolated/conftest.py:11 / backend/server.py:44",
+        "issue": "Clean CI fails collection with KeyError MONGO_URL. The isolated conftest imports server before setting any local configuration; server loads private backend/.env when available. pre-release.yml supplies neither isolated dummy environment nor an app factory. Existing 8/8 pass therefore depends on workspace private configuration even though socket-blocked rerun confirms these tests made no outbound connections.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "Release packaging: .gitignore / .dockerignore / .gitattributes",
+        "issue": "All three omit .key/.p12/.pfx protection. Git check-ignore confirms none of these extensions are ignored. Git archive attributes also omit credentials.json/token.json and other credential/key filename patterns covered partially by other exclusion files. Guard detects tracked key paths, but Docker/archive exclusion layers remain incomplete.",
+        "priority": "HIGH"
+      }
+    ],
     "minor": [
       {
-        "endpoint": "POST /api/incidents",
-        "issue": "Arbitrary non-image bytes uploaded as image/png return 201 and are stored as photo evidence. server.py:176-188 trusts the submitted MIME type without validating image bytes. Reproduced with b'This is not an image'."
+        "endpoint": "scripts/verify_release_hygiene.py:43",
+        "issue": "scan_file silently skips every file above 5 MB. A generated local 5 MB+ bundle with a synthetic matching secret marker returned false. Real guard passed before and after build; no actual secret leak was detected. Workflow currently runs guard before build only."
       },
       {
-        "endpoint": "POST /api/incidents",
-        "issue": "Whitespace-only description and location pass length validation, are trimmed afterward, and persist as empty strings with 201. Validate stripped values before storage (server.py:163-164,191)."
+        "endpoint": "backend/server.py:49-63 lifespan",
+        "issue": "Happy-path local startup runs seed/index/storage initialization and closes the client. When seed raises, cleanup is not entered because try/finally starts only after initialization. Local regression confirms client.close is never called; index-task cleanup is also outside the protected startup region."
       },
       {
-        "endpoint": "risk_engine.calculate_risk / risk assessment factors",
-        "issue": "Displayed factor contributions do not always sum to displayed score. Seeded Pune inputs (82 mm, heavy_rain, 0.35 terrain, 0.70 drainage, history 4) produce contributions 19+15+7+10+6=57 while score is 58. Total and individual factors are rounded independently (risk_engine.py:42,59-63)."
+        "endpoint": "pytest backend/tests --collect-only",
+        "issue": "Explicit legacy-directory collection errors before skip markers can protect all tests: missing backend import and deleted iteration7_support. Nested backend/pytest.ini changes root/config and emits unknown live_integration marker warning. A separately targeted legacy health test with root config skips correctly without enabling RUN_LIVE_INTEGRATION. No live test body ran."
       }
     ]
   },
   "frontend_issues": {
-    "ui_bugs": [
-      {
-        "component": "Admin risk simulator / API error handling",
-        "issue": "HIGH: enter rainfall -1 and submit. API correctly returns 422 but the entire React app crashes: Objects are not valid as a React child (keys type, loc, msg, input, ctx). messageFromError returns FastAPI detail array directly to toast.error. Normalize validation errors to a string; constrain numeric inputs as well.",
-        "selector": "[data-testid='risk-rainfall_mm-input'], [data-testid='risk-assessment-submit-button']",
-        "priority": "HIGH"
-      },
-      {
-        "component": "AppShell Map navigation",
-        "issue": "Citizen Map link changes the hash without scrolling; map remains below viewport (observed y=2174). Admin Map link from Risk simulator leaves that tab active and renders no map. NavLink alone neither scrolls nor switches operation tabs.",
-        "selector": "[data-testid='nav-map-link']",
-        "priority": "MEDIUM"
-      },
-      {
-        "component": "Administrator incident assignment",
-        "issue": "Choosing Unassigned on an assigned TEST_ incident silently reverts to its existing team. assign() returns immediately for empty teamId; no unassign operation exists in API/UI.",
-        "selector": "[data-testid^='admin-triage-assign-select-']",
-        "priority": "MEDIUM"
-      },
-      {
-        "component": "Role dashboard access/error state",
-        "issue": "A signed-in citizen visiting /admin receives correct API 403 but stays indefinitely on Loading command centre without navigation/recovery. Dashboard load catches show a toast but member/data remain null; shared pattern also affects network errors on citizen/rescue pages.",
-        "selector": "[data-testid='admin-dashboard-loading']",
-        "priority": "MEDIUM"
-      }
-    ],
+    "ui_bugs": [],
     "integration_issues": [],
-    "design_issues": [
-      {
-        "screen": "Mobile dashboard header / testability",
-        "issues": [
-          "Desktop navigation is hidden below 760px with no mobile menu or Map shortcut replacement (App.css:348); map is accessible only by scrolling.",
-          "Clerk-owned email/password/Continue fields and UserButton lack data-testid attributes. App-owned fields exercised in dashboard workflows have testids. Leaflet-generated zoom controls also lack testids."
-        ]
-      }
-    ]
+    "design_issues": []
   },
   "test_report_links": [
-    "/app/backend/tests/test_disastershield_regression.py",
-    "/app/test_reports/pytest/disastershield_results.xml",
-    "/app/test_reports/pytest/risk_explainability_results.xml",
-    "/app/tests/disastershield_ui.py",
-    "/app/tests/disastershield_ui_followup.py",
-    "/app/tests/disastershield_diagnostics.py",
-    "/app/test_reports/ui_results.json",
-    "/app/test_reports/ui_followup_results.json",
-    "/app/test_reports/diagnostic_results.json",
-    "/app/test_reports/cleanup_results.json"
+    "/app/backend/tests_isolated/test_modules.py",
+    "/app/backend/tests_isolated/test_auth_ai_api.py",
+    "/app/test_reports/verify_offline.py",
+    "/app/test_reports/test_prerelease_verification.py",
+    "/app/test_reports/pytest/pytest_results.xml",
+    "/app/test_reports/pytest/offline_results.xml",
+    "/app/test_reports/pytest/prerelease_findings.xml",
+    "/app/test_reports/pytest/legacy_gate.xml",
+    "/app/test_reports/PRERELEASE_REVIEW.md"
   ],
   "action_items": [
-    "Fix API validation-error string formatting first: a normal invalid risk form currently crashes the entire app.",
-    "Implement working map scroll/tab navigation and a mobile navigation alternative.",
-    "Provide a recoverable forbidden/error page with a link back to the user's authorized dashboard.",
-    "Support explicit unassignment or remove the misleading Unassigned option for assigned records.",
-    "Validate image contents and stripped incident fields server-side; reconcile rounded risk factor totals.",
-    "Populate /app/memory/test_credentials.md and document Clerk new-device verification for preview password-login automation.",
-    "Review the code-review omissions and rerun the persisted regression cases after fixes."
+    "Set non-secret isolated environment before server import, disable dotenv in isolated runs, and enforce an outbound-network deny guard in CI. Do not provide live secrets to CI as a workaround.",
+    "Synchronize Git, Docker and archive credential/key exclusions; include .key/.p12/.pfx and matching credential/token/private-auth JSON patterns.",
+    "Scan large files safely instead of skipping, and rerun hygiene after production build in the workflow.",
+    "Protect complete lifespan initialization with cleanup and test startup failure paths.",
+    "Gate legacy modules before import or remove broken imports/nested pytest config conflicts while preserving default isolated-only collection.",
+    "Keep no-deploy/no-publish status; complete the security/deployment checklist before sign-off."
   ],
   "critical_code_review_comments": [
-    "authz.py:56 calls synchronous requests.get via fetch_clerk_identity within an async dependency; first-time users can block the event loop for up to 10 seconds. Offload or use an async HTTP client.",
-    "Photo evidence is securely retrievable through the API, but CitizenDashboard, AdminCommandCenter and RescueDashboard expose no photo/evidence download or viewer action. Admin triage also lacks the submitted description/coordinates, limiting verification. Static code-review omission, not a failed download API.",
-    "Rescue scope uses assigned_team_id == member.get('team_id'); a rescue member with null team_id would match unassigned incidents. Fail closed when no valid team is assigned. Existing preview rescue has TEAM-01, so this contingency was not mutated/tested.",
-    "JWT session-token verification validates signature/time but not authorized-party/issuer restrictions explicitly; review Clerk deployment origin safeguards before production.",
-    "Landing overview failures and assistant-history failures are swallowed without visible recovery states. Dashboard failures leave loading states active indefinitely.",
-    "Managed object test-byte cleanup is unverified because metadata was removed before object paths were retained. Improve fixture teardown to retain and delete only its exact created object paths."
+    "pre-release.yml contains no deployment or live-suite steps, but its current pytest step is not portable to a clean runner because isolated configuration is absent.",
+    "The standard isolated TestClient is deliberately not used as a context manager, so the original 8 tests do not exercise lifespan or indexes. Added local lifecycle checks verify happy path and expose failure-path cleanup.",
+    "Role overrides bypass the actual configure_authz database closure, Clerk identity lookup and first-login provisioning. Locally signed issuer/azp rejection is covered, but this is not managed-auth integration verification.",
+    "Retention test covers a 91-day-old incident only; it does not test exact 90-day boundary, missing-metadata terminal handling despite the test name, pagination, webhook authentication/idempotency or concurrent runs.",
+    "Evidence deletion revokes application access and audits it but deliberately retains provider bytes. Storage-download failures propagate without a translated 503 handler. Managed storage/AI/provider compatibility was not exercised.",
+    "Incident status endpoint validates allowed labels and role scope, but does not enforce an ordered transition graph; rescue can reopen resolved incidents through direct API despite UI disabling controls. Treat as a policy gap requiring explicit decision.",
+    "Weather, shelter capacity, team availability and dispatch coordination remain demonstration data; no authoritative weather/dispatch integration exists. Existing QUALITY_REPORT/SECURITY_REPORT contain historical live-test assertions and references to removed reports, not evidence from this isolated run."
   ],
   "updated_files": [
-    "/app/backend/tests/test_disastershield_regression.py",
-    "/app/tests/disastershield_ui.py",
-    "/app/tests/disastershield_ui_followup.py",
-    "/app/tests/disastershield_diagnostics.py",
-    "/app/tests/disastershield_cleanup.py",
+    "/app/test_reports/verify_offline.py",
+    "/app/test_reports/test_prerelease_verification.py",
     "/app/test_reports/iteration_1.json",
-    "/app/test_reports/ui_results.json",
-    "/app/test_reports/ui_followup_results.json",
-    "/app/test_reports/diagnostic_results.json",
-    "/app/test_reports/cleanup_results.json",
-    "/app/test_reports/pytest/disastershield_results.xml",
-    "/app/test_reports/pytest/risk_explainability_results.xml"
+    "/app/test_reports/PRERELEASE_REVIEW.md"
   ],
   "success_rate": {
-    "backend": "85% (17/20 distinct tests; 17/19 API tests and 0/1 arithmetic consistency unit test)",
-    "frontend": "Approximately 76% of 21 completed signed-in checks: 16 passed, 5 failed assertions; public landing/login/mobile smoke also passed. Password-only completion remains unverified pending email challenge."
+    "backend": "Default isolated 8/8 (100%); offline rerun 8/8 (100%); additional release/lifecycle checks 2/7 (29%); one legacy test safely skipped",
+    "frontend": "3/3 component tests and 3/3 read-only viewport checks (100%)"
   },
-  "test_credentials": "Required credentials file contains only comments, no accounts. Used the three preview account identities explicitly supplied in the review request; did not guess passwords. Ticket sign-in passed for admin/citizen/rescue. Admin password was accepted but Clerk correctly presented /sign-in/client-trust with needs_client_trust and email verification; password-only dashboard completion was not claimed. No account password/role changes performed; private token fixture removed.",
-  "seed_data_creation": "No seed/reset/migration performed. Created only TEST_ incidents, tiny managed PNG evidence, TEST_ risk assessments, and TEST_ assistant conversations. Test database records were cleaned by exact IDs; seed/user accounts and existing incidents were not changed. Some test-uploaded managed object bytes may remain; object cleanup was not verified.",
+  "test_credentials": "memory/test_credentials.md and backend/tests/.private_auth.json are absent as explicitly required. No saved credentials, sessions or live accounts were used.",
+  "seed_data_creation": "MOCKED in-memory seed data only, scoped to isolated fixtures; no configured MongoDB or managed object writes were performed by test cases.",
+  "mocked_integrations": ["mongomock-motor", "local role dependency overrides", "in-memory object storage", "local AI stream", "locally generated RSA keys", "local lifecycle dependency doubles"],
   "retest_needed": true,
   "should_main_agent_self_test": false,
-  "context_for_next_testing_agent": "Use the public URL from frontend/.env. Running test_disastershield_regression.py directly prepares temporary preview sessions; pytest then runs regression. Session tokens are refreshed per call and secrets are never printed by the scripts. Delete the generated .private_auth.json after browser testing. The first long browser run timed out; its partial TEST_ records were recovered by exact full payload and cleaned. Original assistant UI checks had harness timing/race failures; final targeted diagnostic confirmed real Marathi streaming text and persistence after reload, so do not report an AI outage. Earlier password timeout was a genuine Clerk client-trust challenge, not invalid credentials. User-role edits were not exercised because supplied accounts must remain unchanged. No mocked integrations were used.",
-  "rca of the issue": "Most serious confirmed RCA: frontend/src/lib/api.js messageFromError returns response.data.detail unchanged. FastAPI validation returns detail as an array of objects, which AdminCommandCenter passes into Sonner toast.error. React attempts to render those objects and throws, taking down the app. Reproduce via Admin > Risk simulator > rainfall -1 > Calculate. Other confirmed roots: hash-only NavLink without scroll/tab synchronization; assignment handler early-return on empty ID; dashboard catch paths never exit loading; incident validation before trim and MIME-only image checks; independently rounded risk total/factors."
+  "context_for_next_testing_agent": "Do not enable RUN_LIVE_INTEGRATION or run legacy test bodies. Added regression checks are intentionally outside default collection in ignored test_reports; invoke explicitly with pytest -c pytest.ini test_reports/test_prerelease_verification.py. Run PYTHONPATH=/app python test_reports/verify_offline.py for original 8 tests with socket connects blocked. Core source untouched. Browser script blocked POST/PUT/PATCH/DELETE on reloads, including Clerk dev-browser, analytics and overlay requests, and did not sign in. No page exceptions or document-level overflow found; blocked-request console noise is not an application regression. Check-in all intended new config/test files and deletions before packaging."
 }

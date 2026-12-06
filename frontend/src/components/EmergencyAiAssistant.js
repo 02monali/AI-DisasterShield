@@ -18,15 +18,25 @@ export const EmergencyAiAssistant = () => {
   const [loading, setLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const conversation = useRef(localStorage.getItem("disastershield-conversation-id") || globalThis.crypto?.randomUUID?.() || String(Date.now()));
+  const mounted = useRef(true);
+  const activeRequest = useRef(null);
 
   useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; activeRequest.current?.abort(); };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
     localStorage.setItem("disastershield-conversation-id", conversation.current);
     apiRequest(getToken, "get", "/assistant/history?limit=12").then(({ data }) => {
+      if (cancelled) return;
       setMessages(data);
       const latestConversation = [...data].reverse().find((message) => message.conversation_id)?.conversation_id;
       if (latestConversation) { conversation.current = latestConversation; localStorage.setItem("disastershield-conversation-id", latestConversation); }
       setHistoryError(false);
-    }).catch(() => setHistoryError(true));
+    }).catch(() => { if (!cancelled) setHistoryError(true); });
+    return () => { cancelled = true; };
   }, [getToken]);
 
   const send = async (text = input) => {
@@ -36,9 +46,11 @@ export const EmergencyAiAssistant = () => {
     const assistantId = `a-${Date.now()}`;
     setMessages((current) => [...current, userMessage, { id: assistantId, role: "assistant", content: "" }]);
     setInput(""); setLoading(true);
+    const controller = new AbortController();
+    activeRequest.current = controller;
     try {
       const token = await getToken();
-      const response = await fetch(`${API}/assistant/chat`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ message: value, language, conversation_id: conversation.current }) });
+      const response = await fetch(`${API}/assistant/chat`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ message: value, language, conversation_id: conversation.current }), signal: controller.signal });
       if (!response.ok) throw new Error("The guidance service could not start.");
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -46,6 +58,7 @@ export const EmergencyAiAssistant = () => {
       while (true) {
         const { value: chunk, done } = await reader.read();
         if (done) break;
+        if (!mounted.current) return;
         buffer += decoder.decode(chunk, { stream: true });
         const events = buffer.split("\n\n");
         buffer = events.pop();
@@ -54,13 +67,14 @@ export const EmergencyAiAssistant = () => {
           if (!line) return;
           const data = JSON.parse(line.slice(6));
           if (data.error) throw new Error(data.error);
-          if (data.delta) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + data.delta } : item));
+          if (data.delta && mounted.current) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: item.content + data.delta } : item));
         });
       }
     } catch (error) {
+      if (error.name === "AbortError") return;
       toast.error(messageFromError(error));
-      setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: "Guidance is temporarily unavailable. Please follow verified local authority information." } : item));
-    } finally { setLoading(false); }
+      if (mounted.current) setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, content: "Guidance is temporarily unavailable. Please follow verified local authority information." } : item));
+    } finally { if (activeRequest.current === controller) activeRequest.current = null; if (mounted.current) setLoading(false); }
   };
 
   return (

@@ -6,7 +6,7 @@ import logging
 import os
 import hmac
 import uuid
-from contextlib import suppress
+from contextlib import asynccontextmanager, suppress
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -43,7 +43,30 @@ logger = logging.getLogger(__name__)
 
 client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
-app = FastAPI(title="AI DisasterShield API", version="1.0.0")
+
+
+@asynccontextmanager
+async def lifespan(application: FastAPI):
+    index_task = None
+    try:
+        index_task = asyncio.create_task(ensure_indexes())
+        application.state.index_task = index_task
+        await seed_demo_data(db)
+        try:
+            await asyncio.to_thread(init_storage)
+            logger.info("Managed storage initialized")
+        except Exception as exc:
+            logger.warning("Managed storage will retry on first upload: %s", exc)
+        yield
+    finally:
+        if index_task is not None:
+            index_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await index_task
+        client.close()
+
+
+app = FastAPI(title="AI DisasterShield API", version="1.0.0", lifespan=lifespan)
 api_router = APIRouter(prefix="/api")
 current_member, require_role, require_permission = configure_authz(db)
 
@@ -390,6 +413,16 @@ async def update_incident_status(incident_id: str, body: IncidentStatusIn, membe
     allowed_for_rescue = {"dispatching", "in_progress", "resolved"}
     if member["role"] == "rescue" and body.status not in allowed_for_rescue:
         raise HTTPException(status_code=403, detail="Rescue teams cannot set this status")
+    current = await db.incidents.find_one({"id": incident_id, **scope}, {"_id": 0, "status": 1})
+    if not current:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    rescue_transitions = {
+        "dispatching": {"dispatching", "in_progress", "resolved"},
+        "in_progress": {"in_progress", "resolved"},
+        "resolved": {"resolved"},
+    }
+    if member["role"] == "rescue" and body.status not in rescue_transitions.get(current.get("status"), set()):
+        raise HTTPException(status_code=409, detail="Rescue teams cannot reopen or reverse an incident workflow")
     update = {"status": body.status, "updated_at": utc_now()}
     if body.status in {"verified", "dispatching", "in_progress", "resolved"}:
         update["verified"] = True
@@ -431,7 +464,11 @@ async def download_file(file_id: str, member: dict = Depends(current_member)):
     allowed = member["role"] == "administrator" or incident.get("reporter_id") == member["user_id"] or (member["role"] == "rescue" and bool(member.get("team_id")) and incident.get("assigned_team_id") == member.get("team_id"))
     if not allowed:
         raise HTTPException(status_code=404, detail="File not found")
-    data, content_type = await asyncio.to_thread(get_object, record["storage_path"])
+    try:
+        data, content_type = await asyncio.to_thread(get_object, record["storage_path"])
+    except Exception as exc:
+        logger.error("Evidence retrieval failed for %s: %s", file_id, exc)
+        raise HTTPException(status_code=503, detail="Evidence storage is temporarily unavailable")
     return Response(content=data, media_type=record.get("content_type", content_type))
 
 
@@ -555,21 +592,3 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "X-Requested-With", "X-Webhook-Id", "X-Webhook-Timestamp"],
 )
 
-
-@app.on_event("startup")
-async def startup():
-    app.state.index_task = asyncio.create_task(ensure_indexes())
-    await seed_demo_data(db)
-    try:
-        await asyncio.to_thread(init_storage)
-        logger.info("Managed storage initialized")
-    except Exception as exc:
-        logger.warning("Managed storage will retry on first upload: %s", exc)
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    app.state.index_task.cancel()
-    with suppress(asyncio.CancelledError):
-        await app.state.index_task
-    client.close()
