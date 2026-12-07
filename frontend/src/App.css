@@ -430,3 +430,4 @@ footer p { margin: 0; }
   .risk-ring strong { font-size: 4.5rem; }
   .response-actions { flex-direction: column; }
 }
+.dashboard-title h1 { overflow-wrap: anywhere; }
