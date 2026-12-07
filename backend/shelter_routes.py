@@ -7,6 +7,7 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
+from pymongo.errors import DuplicateKeyError
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 MAX_PEOPLE = 100000
@@ -84,6 +85,10 @@ class ShelterPolicyIn(BaseModel):
     alert_mode: Literal["full_and_near", "full_only"]
 
 
+def name_key(name: str) -> str:
+    return re.sub(r"\s+", " ", name or "").strip().casefold()
+
+
 def shelter_view(doc: dict) -> dict:
     """Normalise a shelter record: capacity, occupied and available always agree."""
     capacity = max(int(doc.get("capacity") or 0), 0)
@@ -104,6 +109,7 @@ def shelter_view(doc: dict) -> dict:
         "availability_status": status,
         "assigned_team_id": doc.get("assigned_team_id"),
         "is_demo": doc.get("data_origin") == "sample",
+        "verified": bool(doc.get("verified", doc.get("data_origin") == "sample")),
     }
 
 
@@ -225,7 +231,8 @@ def build_shelter_module(db, current_member, require_role, enforce_rate_limit, r
         if not can_register(member, policy):
             raise HTTPException(status_code=403, detail="Your role is not permitted to register shelters")
         await enforce_rate_limit(member["user_id"], "shelter:register", limit=20, window_seconds=600)
-        if await db.shelters.find_one({"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}}, {"_id": 1}):
+        key = name_key(body.name)
+        if await db.shelters.find_one({"$or": [{"name_key": key}, {"name": {"$regex": f"^{re.escape(body.name)}$", "$options": "i"}}]}, {"_id": 1}):
             raise HTTPException(status_code=409, detail="A shelter with this name is already registered")
         if member["role"] == "administrator":
             team_id = await valid_team(body.assigned_team_id)
@@ -235,6 +242,7 @@ def build_shelter_module(db, current_member, require_role, enforce_rate_limit, r
         shelter = {
             "id": f"SH-{uuid.uuid4().hex[:8].upper()}",
             "name": body.name,
+            "name_key": key,
             "address": body.address,
             "latitude": body.latitude,
             "longitude": body.longitude,
@@ -252,7 +260,10 @@ def build_shelter_module(db, current_member, require_role, enforce_rate_limit, r
             "updated_at": now,
             "updated_by": member["user_id"],
         }
-        await db.shelters.insert_one(dict(shelter))
+        try:
+            await db.shelters.insert_one(dict(shelter))
+        except DuplicateKeyError:
+            raise HTTPException(status_code=409, detail="A shelter with this name is already registered")
         await record_history(shelter, "registered", member, now)
         await record_audit("shelter:register", shelter["id"], member["user_id"], {"name": shelter["name"], "capacity": shelter["capacity"], "occupied": shelter["occupied"], "assigned_team_id": team_id}, resource_type="shelter")
         view = shelter_view(shelter)
@@ -317,6 +328,15 @@ def build_shelter_module(db, current_member, require_role, enforce_rate_limit, r
         team_id = await valid_team(body.team_id)
         await db.shelters.update_one({"id": shelter_id}, {"$set": {"assigned_team_id": team_id, "updated_at": utc_now()}})
         await record_audit("shelter:team_assignment", shelter_id, admin["user_id"], {"before": existing.get("assigned_team_id"), "after": team_id}, resource_type="shelter")
+        return shelter_view(await load_shelter(shelter_id))
+
+    @router.patch("/shelters/{shelter_id}/verify")
+    async def verify_shelter(shelter_id: str, admin: dict = Depends(require_role("administrator"))):
+        await enforce_rate_limit(admin["user_id"], "shelter:verify", limit=60, window_seconds=300)
+        await load_shelter(shelter_id)
+        now = utc_now()
+        await db.shelters.update_one({"id": shelter_id}, {"$set": {"verified": True, "verified_by": admin["user_id"], "verified_at": now}})
+        await record_audit("shelter:verify", shelter_id, admin["user_id"], {}, resource_type="shelter")
         return shelter_view(await load_shelter(shelter_id))
 
     @router.get("/shelters/{shelter_id}/history")

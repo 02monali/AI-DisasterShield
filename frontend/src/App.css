@@ -269,6 +269,9 @@ footer p { margin: 0; }
 .shelter-policy fieldset input { accent-color: var(--cyan); }
 .shelter-policy > button { justify-self: start; }
 .dashboard-section.flush .shelter-workspace { padding: 0 20px 22px; }
+.shelter-history .recharts-tooltip-wrapper span { display: inline !important; color: inherit; font-size: inherit; }
+.unverified-row { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+.unverified-badge { display: inline-block !important; padding: 3px 6px; color: #fca5a5 !important; border: 1px solid rgba(239,68,68,.35); background: rgba(239,68,68,.08); font: 600 .55rem 'JetBrains Mono', monospace !important; }
 .section-note { max-width: 620px; margin-top: 6px; color: #8596ab; font-size: .78rem; }
 .compact-list article { grid-template-columns: 140px 1fr auto auto; }
 .empty-state { width: 100%; padding: 35px; color: #718198; border: 1px dashed #26354b; text-align: center; }

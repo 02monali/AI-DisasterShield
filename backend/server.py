@@ -84,7 +84,7 @@ INDEXES = {
     "incidents": [IndexModel([("id", ASCENDING)], unique=True, name="incident_id_unique"), IndexModel([("reporter_id", ASCENDING), ("created_at", DESCENDING)], name="reporter_created"), IndexModel([("status", ASCENDING), ("severity", ASCENDING)], name="status_severity")],
     "risk_assessments": [IndexModel([("id", ASCENDING)], unique=True, name="risk_id_unique"), IndexModel([("assessed_at", DESCENDING)], name="assessed_desc")],
     "weather_records": [IndexModel([("id", ASCENDING)], unique=True, name="weather_id_unique")],
-    "shelters": [IndexModel([("id", ASCENDING)], unique=True, name="shelter_id_unique")],
+    "shelters": [IndexModel([("id", ASCENDING)], unique=True, name="shelter_id_unique"), IndexModel([("name_key", ASCENDING)], unique=True, name="shelter_name_key_unique", partialFilterExpression={"name_key": {"$type": "string"}})],
     "shelter_history": [IndexModel([("shelter_id", ASCENDING), ("recorded_at", DESCENDING)], name="shelter_history_recorded")],
     "settings": [IndexModel([("id", ASCENDING)], unique=True, name="settings_id_unique")],
     "rescue_teams": [IndexModel([("id", ASCENDING)], unique=True, name="team_id_unique")],

@@ -143,7 +143,10 @@ export function ShelterHistoryChart({ shelterId, refreshKey, testId }) {
   }, [getToken, shelterId, refreshKey]);
   if (error) return <div className="shelter-history error" data-testid={`${testId}-error`}>{error}</div>;
   if (!history) return <div className="shelter-history" data-testid={`${testId}-loading`}><span className="loader small" /> Loading history…</div>;
-  const points = history.entries.map((entry) => ({ ...entry, label: new Date(entry.recorded_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) }));
+  const minuteLabel = (value) => new Date(value).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  const minuteLabels = history.entries.map((entry) => minuteLabel(entry.recorded_at));
+  const needSeconds = new Set(minuteLabels).size !== minuteLabels.length;
+  const points = history.entries.map((entry, index) => ({ ...entry, label: needSeconds ? new Date(entry.recorded_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : minuteLabels[index] }));
   return (
     <div className="shelter-history" data-testid={testId}>
       <div className="shelter-history-head"><span>OCCUPANCY HISTORY • {points.length} RECORD{points.length === 1 ? "" : "S"}</span>{history.is_demo && <small>DEMO SHELTER</small>}</div>
@@ -165,7 +168,7 @@ export function ShelterHistoryChart({ shelterId, refreshKey, testId }) {
   );
 }
 
-function ShelterCard({ shelter, index, prefix, permissions, teams, busyIds, onSaveCapacity, onSaveOccupancy, onAssign, refreshKey }) {
+function ShelterCard({ shelter, index, prefix, permissions, teams, busyIds, onSaveCapacity, onSaveOccupancy, onAssign, onVerify, refreshKey }) {
   const [showHistory, setShowHistory] = useState(false);
   const f = figures(shelter);
   const team = teams.find((item) => item.id === shelter.assigned_team_id);
@@ -176,6 +179,12 @@ function ShelterCard({ shelter, index, prefix, permissions, teams, busyIds, onSa
       <div>
         <span className={shelter.is_demo ? "demo-card-label" : "demo-card-label updated"} data-testid={`${prefix}-shelter-source-${index}`}>{sourceLabel(shelter)}</span>
         <h3 data-testid={`${prefix}-shelter-name-${index}`}>{shelter.name}</h3>
+        {!shelter.is_demo && !shelter.verified && (
+          <div className="unverified-row" data-testid={`${prefix}-shelter-unverified-${index}`}>
+            <span className="unverified-badge">UNVERIFIED • FIELD REGISTERED</span>
+            {permissions.can_manage_capacity && <button type="button" className="secondary-button compact" disabled={busy} onClick={() => onVerify(shelter.id)} data-testid={`${prefix}-shelter-verify-${index}`}>Verify</button>}
+          </div>
+        )}
         <p>{shelter.address}{shelter.contact ? ` • ${shelter.contact}` : ""}</p>
         <div className="capacity-head"><strong className={`availability ${f.status}`} data-testid={`${prefix}-shelter-status-${index}`}>{STATUS_LABELS[f.status]}</strong><small>{f.percent}% occupied</small></div>
         <div className="capacity-bar" role="progressbar" aria-label={`${shelter.name} occupancy`} aria-valuemin={0} aria-valuemax={f.capacity} aria-valuenow={f.occupied}><i style={{ width: `${f.percent}%` }} /></div>
@@ -210,7 +219,7 @@ function ShelterRegisterForm({ prefix, teams, canChooseTeam, memberTeamId, onReg
   const [form, setForm] = useState(emptyShelter);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState(null);
-  const set = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  const set = (key) => (event) => { setProblem(null); setForm((current) => ({ ...current, [key]: event.target.value })); };
   const useMyLocation = () => {
     if (!navigator.geolocation) { toast.error("Location is not available in this browser."); return; }
     navigator.geolocation.getCurrentPosition(
@@ -316,6 +325,7 @@ export function ShelterWorkspace({ shelterData, prefix, onChanged, showPolicy = 
   };
   const saveCapacity = (id, payload) => run(id, async () => { const { data: updated } = await apiRequest(getToken, "patch", `/shelters/${id}`, payload); toast.success(`${updated.name}: ${updated.available_spaces} of ${updated.capacity} spaces available.`); });
   const saveOccupancy = (id, payload) => run(id, async () => { const { data: updated } = await apiRequest(getToken, "patch", `/shelters/${id}/occupancy`, payload); toast.success(`${updated.name}: occupancy updated to ${updated.occupied} of ${updated.capacity}.`); });
+  const verify = (id) => run(id, async () => { const { data: updated } = await apiRequest(getToken, "patch", `/shelters/${id}/verify`); toast.success(`${updated.name} marked as verified.`); });
   const assign = (id, teamId) => run(id, async () => { await apiRequest(getToken, "patch", `/shelters/${id}/assignment`, { team_id: teamId }); toast.success(teamId ? "Shelter assigned to rescue team." : "Shelter team assignment removed."); });
 
   if (error && !data) return <div className="directory-error" data-testid={`${prefix}-shelters-error`}><AlertTriangle /><p>{error}</p><button className="primary-button" onClick={reload} data-testid={`${prefix}-shelters-retry`}>Try again</button></div>;
@@ -332,7 +342,7 @@ export function ShelterWorkspace({ shelterData, prefix, onChanged, showPolicy = 
       {shelters.length === 0
         ? <div className="empty-state" data-testid={`${prefix}-shelters-empty`}>No registered shelters are available.</div>
         : <div className={`shelter-grid capacity${permissions.can_manage_capacity ? " manage" : ""}`} data-testid={`${prefix}-shelter-list`}>
-            {shelters.map((shelter, index) => <ShelterCard key={shelter.id} shelter={shelter} index={index} prefix={prefix} permissions={permissions} teams={teams} busyIds={busyIds} onSaveCapacity={saveCapacity} onSaveOccupancy={saveOccupancy} onAssign={assign} refreshKey={refreshKey} />)}
+            {shelters.map((shelter, index) => <ShelterCard key={shelter.id} shelter={shelter} index={index} prefix={prefix} permissions={permissions} teams={teams} busyIds={busyIds} onSaveCapacity={saveCapacity} onSaveOccupancy={saveOccupancy} onAssign={assign} onVerify={verify} refreshKey={refreshKey} />)}
           </div>}
     </div>
   );

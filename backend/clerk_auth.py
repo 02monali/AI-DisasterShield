@@ -132,7 +132,28 @@ def _jwks_client(secret_key: str) -> jwt.PyJWKClient:
     )
 
 
-def verify_session_token(token: str) -> dict:
+def _request_origin(request: Request | None) -> str | None:
+    """The public origin this request was addressed to (the app's own site behind the ingress)."""
+    if request is None:
+        return None
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "").split(",")[0].strip()
+    if not host:
+        return None
+    scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme or "https").split(",")[0].strip()
+    return f"{scheme}://{host}".rstrip("/")
+
+
+def _party_is_trusted(authorized_party: str, request_origin: str | None) -> bool:
+    party = authorized_party.rstrip("/")
+    if request_origin and party == request_origin:
+        return True  # token was issued on this app's own current site (survives preview/domain changes)
+    try:
+        return party in _authorized_parties()
+    except RuntimeError:
+        return False
+
+
+def verify_session_token(token: str, request_origin: str | None = None) -> dict:
     try:
         key = _jwks_client(_secret_key()).get_signing_key_from_jwt(token).key
         claims = jwt.decode(
@@ -144,7 +165,7 @@ def verify_session_token(token: str) -> dict:
             options={"verify_aud": False, "require": ["exp", "iat", "iss", "sub", "sid"]},
         )
         authorized_party = claims.get("azp")
-        if authorized_party and authorized_party.rstrip("/") not in _authorized_parties():
+        if authorized_party and not _party_is_trusted(authorized_party, request_origin):
             raise jwt.InvalidTokenError("Unexpected authorized party")
         return claims
     except (jwt.PyJWTError, RuntimeError, UnicodeError, ValueError):
@@ -158,5 +179,5 @@ def require_user(request: Request) -> dict:
     token = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
     if not token:
         raise HTTPException(status_code=401, detail="Not signed in")
-    claims = verify_session_token(token)
+    claims = verify_session_token(token, _request_origin(request))
     return {"user_id": claims["sub"], "session_id": claims.get("sid"), "claims": claims}
