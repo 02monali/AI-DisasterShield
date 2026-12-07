@@ -27,13 +27,13 @@ from starlette.middleware.cors import CORSMiddleware
 
 try:
     from backend.authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
-    from backend.clerk_auth import clerk_router
+    from backend.clerk_auth import clerk_router, trusted_origins
     from backend.risk_engine import calculate_risk
     from backend.seed_data import seed_demo_data
     from backend.storage_service import get_object, init_storage, put_object
 except ModuleNotFoundError:
     from authz import IN_ENV, ROLES, RANK, configure_authz, effective_role
-    from clerk_auth import clerk_router
+    from clerk_auth import clerk_router, trusted_origins
     from risk_engine import calculate_risk
     from seed_data import seed_demo_data
     from storage_service import get_object, init_storage, put_object
@@ -581,9 +581,10 @@ async def assistant_chat(body: ChatIn, member: dict = Depends(current_member)):
 
 app.include_router(api_router)
 app.include_router(clerk_router)
-cors_origins = [origin.strip().rstrip("/") for origin in os.environ["CORS_ORIGINS"].split(",") if origin.strip()]
-if not cors_origins or "*" in cors_origins:
-    raise RuntimeError("CORS_ORIGINS must contain explicit trusted origins")
+cors_origins = trusted_origins()
+if not cors_origins:
+    # Same-origin requests still work; only cross-origin browser calls are refused.
+    logger.warning("No trusted cross-origin hosts configured; cross-origin requests will be refused")
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,

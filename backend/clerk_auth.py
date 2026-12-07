@@ -54,15 +54,23 @@ def _expected_issuer() -> str:
     return f"https://{decoded}"
 
 
+def trusted_origins() -> list[str]:
+    """Explicit app origins from CORS_ORIGINS plus the platform-provided APP_URL.
+    A wildcard is never trusted; it is ignored instead of crashing startup."""
+    raw = [*os.environ.get("CORS_ORIGINS", "").split(","), os.environ.get("APP_URL", "")]
+    origins: list[str] = []
+    for origin in raw:
+        origin = origin.strip().strip('"').rstrip("/")
+        if origin and origin != "*" and origin.startswith(("https://", "http://")) and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
 @lru_cache(maxsize=1)
 def _authorized_parties() -> frozenset[str]:
-    origins = {
-        origin.strip().rstrip("/")
-        for origin in os.environ.get("CORS_ORIGINS", "").split(",")
-        if origin.strip()
-    }
-    if not origins or "*" in origins:
-        raise RuntimeError("Explicit CORS_ORIGINS are required")
+    origins = set(trusted_origins())
+    if not origins:
+        raise RuntimeError("No trusted application origin is configured")
     return frozenset(origins)
 
 
