@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Show } from "@clerk/react";
+import { PublicAuthSwitch } from "../components/auth/ClerkAuthProvider";
 import { Link } from "react-router-dom";
 import { Activity, ArrowRight, Bot, CloudRain, Map, Radio, Shield, ShieldAlert, Siren, Waves } from "lucide-react";
 import axios from "axios";
@@ -23,7 +23,10 @@ export default function LandingPage() {
       <header className="public-nav">
         <Link to="/" className="brand" data-testid="public-brand-link"><span className="brand-mark"><Shield size={20} /><i /></span><span>AI <b>DISASTERSHIELD</b></span></Link>
         <nav data-testid="public-navigation"><a data-testid="public-capabilities-link" href="#capabilities">Capabilities</a><a data-testid="public-risk-link" href="#risk">Risk grid</a></nav>
-        <div className="public-actions"><Show when="signed-out"><Link className="nav-login" data-testid="public-login-link" to="/sign-in">Sign in</Link><Link className="primary-button compact" data-testid="public-register-link" to="/sign-up">Create account</Link></Show><Show when="signed-in"><Link className="primary-button compact" data-testid="public-open-dashboard-link" to="/app">Open command centre <ArrowRight size={16} /></Link></Show></div>
+        <div className="public-actions"><PublicAuthSwitch
+          signedOut={<><Link className="nav-login" data-testid="public-login-link" to="/sign-in">Sign in</Link><Link className="primary-button compact" data-testid="public-register-link" to="/sign-up">Create account</Link></>}
+          signedIn={<><Link className="primary-button compact" data-testid="public-open-dashboard-link" to="/app">Open command centre <ArrowRight size={16} /></Link></>}
+        /></div>
       </header>
       <main>
         <section className="hero-section" data-testid="landing-hero-section">

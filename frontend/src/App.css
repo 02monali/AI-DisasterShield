@@ -153,7 +153,9 @@ footer p { margin: 0; }
 .weather-strip div:last-child { border: 0; }
 .weather-strip svg { grid-row: span 2; width: 20px; color: var(--cyan); }
 .weather-strip span { color: #7d8da3; font: 600 .6rem 'JetBrains Mono', monospace; text-transform: uppercase; }
-.weather-strip b { margin-top: 4px; font-size: .82rem; text-transform: capitalize; }
+.weather-strip b { display: flex; align-items: baseline; gap: 3px; margin-top: 6px; color: #f8fafc; font: 700 1.35rem/1.1 'Manrope', sans-serif; }
+.weather-strip b.weather-condition { font-size: 1rem; text-transform: capitalize; }
+.weather-strip b small { color: #8fa1b7; font: 600 .78rem 'JetBrains Mono', monospace; text-transform: none; }
 .data-unavailable { display: flex; align-items: center; gap: 18px; margin-bottom: 24px; padding: 24px; color: #91a0b8; border: 1px solid rgba(245,158,11,.28); background: rgba(245,158,11,.06); }
 .data-unavailable > svg { flex: 0 0 auto; width: 30px; height: 30px; color: #f59e0b; }
 .data-unavailable h2 { margin-bottom: 7px; color: #f8fafc; }
@@ -340,6 +342,9 @@ footer p { margin: 0; }
 .error-state h1 { margin: 10px 0 0; color: white; font-size: 2.5rem; }
 .error-state p { max-width: 560px; }
 .error-state > div { display: flex; gap: 10px; }
+.auth-pending { display: flex; align-items: center; justify-content: center; gap: 12px; color: #8fa1b7; text-align: center; }
+.auth-pending.compact { flex-direction: column; min-height: 320px; width: min(400px, 100%); padding: 30px; border: 1px solid var(--line); background: #0e1726; }
+.auth-pending > div { display: flex; gap: 10px; }
 
 @media (max-width: 1100px) {
   .public-nav nav, .ops-status { display: none; }
@@ -358,7 +363,8 @@ footer p { margin: 0; }
   .public-nav { top: 42px; min-height: 60px; padding-inline: 16px; }
   .public-ticker { min-height: 42px; font-size: .55rem; }
   .public-nav .brand span:last-child { display: none; }
-  .nav-login { display: none; }
+  .public-actions { gap: 10px; }
+  .nav-login { font-size: .8rem; }
   .hero-section { padding: 65px 20px 45px; }
   .hero-status { margin-bottom: 35px; flex-wrap: wrap; }
   .hero-content h1 { font-size: 3.7rem; }

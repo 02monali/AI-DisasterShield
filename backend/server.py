@@ -45,24 +45,31 @@ client = AsyncIOMotorClient(os.environ["MONGO_URL"])
 db = client[os.environ["DB_NAME"]]
 
 
+async def _init_storage_in_background():
+    try:
+        await asyncio.to_thread(init_storage)
+        logger.info("Managed storage initialized")
+    except Exception as exc:
+        logger.warning("Managed storage will retry on first upload: %s", exc)
+
+
 @asynccontextmanager
 async def lifespan(application: FastAPI):
     index_task = None
+    storage_task = None
     try:
         index_task = asyncio.create_task(ensure_indexes())
         application.state.index_task = index_task
         await seed_demo_data(db)
-        try:
-            await asyncio.to_thread(init_storage)
-            logger.info("Managed storage initialized")
-        except Exception as exc:
-            logger.warning("Managed storage will retry on first upload: %s", exc)
+        # Storage setup is a network call; never let it delay API (and sign-in config) availability.
+        storage_task = asyncio.create_task(_init_storage_in_background())
         yield
     finally:
-        if index_task is not None:
-            index_task.cancel()
-            with suppress(asyncio.CancelledError):
-                await index_task
+        for task in (index_task, storage_task):
+            if task is not None and not task.done():
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
         client.close()
 
 
