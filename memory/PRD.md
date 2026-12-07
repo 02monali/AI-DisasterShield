@@ -68,6 +68,13 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - Citizen dashboard, rescue dashboard and map popups show capacity / occupied / available with status bar; admin command centre has a new "Shelters" tab with inline validated editing.
 - Seed uses `$setOnInsert`, so administrator updates persist across restarts. Shelter records themselves remain labelled demo data.
 
+## Shelter Enhancements — 2026-12-07
+- Backend module `backend/shelter_routes.py`: registration (`POST /api/shelters`), capacity (`PATCH /api/shelters/{id}`, admin), occupancy (`PATCH /api/shelters/{id}/occupancy`, admin or permitted rescue), team assignment (`PATCH /api/shelters/{id}/assignment`, admin), verification (`PATCH /api/shelters/{id}/verify`, admin), history (`GET /api/shelters/{id}/history`), policy (`GET/PUT /api/shelters/policy`, PUT admin).
+- Administrator policy settings (Mongo `settings` doc `shelter_policy`): rescue_update_scope assigned|any (default assigned), registration administrator|administrator_and_rescue (default administrator), alert_mode full_and_near|full_only (default full_and_near; near = >=90%).
+- `shelter_history` collection stores registered/baseline/capacity/occupancy points; actor ids are never exposed. Registered shelters use data_origin `registered`, are kept separate from demo records, have a unique normalised name, and rescue-registered ones stay UNVERIFIED until an admin verifies them.
+- Dashboards: alert banners (citizen/rescue/admin), shared `ShelterWorkspace` (frontend/src/components/ShelterCapacity.js) with registration form, policy panel, editors and recharts history chart.
+- Auth fix: Clerk azp check also trusts the request's own public origin, so sign-in survives preview URL changes (CORS_ORIGINS in backend/.env had gone stale).
+
 ## API Surface
 ### Public
 - `GET /api/health`
