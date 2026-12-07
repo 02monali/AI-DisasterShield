@@ -20,7 +20,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, Form, He
 from fastapi.responses import Response, StreamingResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from PIL import Image, UnidentifiedImageError
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 from starlette.middleware.cors import CORSMiddleware
@@ -140,6 +140,43 @@ class RoleIn(BaseModel):
     role: str
 
 
+class ShelterCapacityIn(BaseModel):
+    capacity: int = Field(ge=1, le=100000)
+    occupied: int = Field(ge=0, le=100000)
+
+    @model_validator(mode="after")
+    def occupied_within_capacity(self):
+        if self.occupied > self.capacity:
+            raise ValueError("Occupied spaces cannot exceed total capacity")
+        return self
+
+
+def shelter_view(doc: dict) -> dict:
+    """Normalise a shelter record: capacity, occupied and available always agree."""
+    capacity = max(int(doc.get("capacity") or 0), 0)
+    if doc.get("occupied") is not None:
+        occupied = int(doc["occupied"])
+    else:
+        occupied = capacity - int(doc.get("available_spaces") or 0)
+    occupied = min(max(occupied, 0), capacity)
+    available = capacity - occupied
+    ratio = available / capacity if capacity else 0
+    status = "full" if available == 0 else "limited" if ratio < 0.2 else "available"
+    return {
+        **doc,
+        "capacity": capacity,
+        "occupied": occupied,
+        "available_spaces": available,
+        "occupancy_percent": round(occupied * 100 / capacity) if capacity else 100,
+        "availability_status": status,
+    }
+
+
+async def list_shelters(limit: int = 100) -> list[dict]:
+    docs = await db.shelters.find({}, {"_id": 0}).sort("name", 1).limit(limit).to_list(limit)
+    return [shelter_view(doc) for doc in docs]
+
+
 class ChatIn(BaseModel):
     message: str = Field(min_length=2, max_length=1000)
     language: str = Field(pattern="^(en|hi|mr)$")
@@ -199,11 +236,11 @@ async def enforce_rate_limit(user_id: str, action: str, limit: int, window_secon
         raise HTTPException(status_code=429, detail="Too many requests. Please wait before trying again.", headers={"Retry-After": str(window_seconds)})
 
 
-async def record_audit(action: str, resource_id: str, actor_id: str, details: dict | None = None) -> None:
+async def record_audit(action: str, resource_id: str, actor_id: str, details: dict | None = None, resource_type: str = "evidence") -> None:
     await db.audit_logs.insert_one({
         "id": str(uuid.uuid4()),
         "action": action,
-        "resource_type": "evidence",
+        "resource_type": resource_type,
         "resource_id": resource_id,
         "actor_id": actor_id,
         "details": details or {},
@@ -321,7 +358,7 @@ async def get_me(member: dict = Depends(current_member)):
 async def citizen_dashboard(member: dict = Depends(require_role("citizen", "administrator"))):
     risk = await db.risk_assessments.find_one({"id": "RISK-PUNE-01"}, {"_id": 0})
     weather = await db.weather_records.find_one({"id": "WX-PUNE-01"}, {"_id": 0})
-    shelters = await db.shelters.find({}, {"_id": 0}).limit(5).to_list(5)
+    shelters = await list_shelters(limit=5)
     own_reports = await db.incidents.find({"reporter_id": member["user_id"]}, {"_id": 0}).sort("created_at", -1).to_list(25)
     nearby = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}]}, INCIDENT_MAP_PROJECTION).sort("created_at", -1).limit(8).to_list(8)
     return {"risk": risk, "weather": weather, "shelters": shelters, "my_reports": own_reports, "nearby_incidents": nearby}
@@ -355,9 +392,46 @@ async def rescue_dashboard(member: dict = Depends(require_role("rescue", "admini
 @api_router.get("/map-data")
 async def map_data(member: dict = Depends(current_member)):
     incidents = await db.incidents.find({"$or": [{"verified": True}, {"data_origin": "sample"}, {"reporter_id": member["user_id"]}]}, INCIDENT_MAP_PROJECTION).to_list(250)
-    shelters = await db.shelters.find({}, {"_id": 0}).to_list(100)
+    shelters = await list_shelters()
     risks = await db.risk_assessments.find({}, {"_id": 0}).to_list(100)
     return {"incidents": incidents, "shelters": shelters, "risks": risks}
+
+
+@api_router.get("/shelters")
+async def get_shelters(member: dict = Depends(current_member)):
+    shelters = await list_shelters()
+    totals = {
+        "shelters": len(shelters),
+        "capacity": sum(item["capacity"] for item in shelters),
+        "occupied": sum(item["occupied"] for item in shelters),
+        "available_spaces": sum(item["available_spaces"] for item in shelters),
+        "full": sum(1 for item in shelters if item["availability_status"] == "full"),
+    }
+    return {"shelters": shelters, "totals": totals, "can_manage": member["role"] == "administrator"}
+
+
+@api_router.patch("/shelters/{shelter_id}")
+async def update_shelter_capacity(shelter_id: str, body: ShelterCapacityIn, admin: dict = Depends(require_role("administrator"))):
+    await enforce_rate_limit(admin["user_id"], "shelter:update", limit=60, window_seconds=300)
+    existing = await db.shelters.find_one({"id": shelter_id}, {"_id": 0})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Shelter not found")
+    previous = shelter_view(existing)
+    update = {
+        "capacity": body.capacity,
+        "occupied": body.occupied,
+        "available_spaces": body.capacity - body.occupied,
+        "updated_at": utc_now(),
+        "updated_by": admin["user_id"],
+        "capacity_source": "administrator_update",
+    }
+    await db.shelters.update_one({"id": shelter_id}, {"$set": update})
+    await record_audit(
+        "shelter:capacity_update", shelter_id, admin["user_id"],
+        {"before": {"capacity": previous["capacity"], "occupied": previous["occupied"]}, "after": {"capacity": body.capacity, "occupied": body.occupied}},
+        resource_type="shelter",
+    )
+    return shelter_view(await db.shelters.find_one({"id": shelter_id}, {"_id": 0}))
 
 
 @api_router.post("/incidents", status_code=201)

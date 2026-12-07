@@ -37,7 +37,7 @@ export const DisasterMap = ({ data, height = 500 }) => {
         ))}
         {layers.shelters && (data?.shelters || []).map((shelter) => (
           <CircleMarker key={shelter.id} center={[shelter.latitude, shelter.longitude]} radius={7} pathOptions={{ color: "#00f0ff", fillColor: "#0284c7", fillOpacity: 1, weight: 2 }}>
-            <Popup><div className="map-popup"><b><ShieldCheck size={14} /> {shelter.name}</b><span>{shelter.available_spaces} spaces available</span><small>Verified demonstration shelter record</small></div></Popup>
+            <Popup><div className="map-popup"><b><ShieldCheck size={14} /> {shelter.name}</b><span>{shelter.available_spaces} of {shelter.capacity} spaces available{shelter.availability_status === "full" ? " • FULL" : ""}</span><small>{shelter.occupied ?? Math.max((shelter.capacity || 0) - (shelter.available_spaces || 0), 0)} occupied • {shelter.capacity_source === "administrator_update" ? "Updated by command centre" : "Demonstration shelter record"}</small></div></Popup>
           </CircleMarker>
         ))}
       </MapContainer>

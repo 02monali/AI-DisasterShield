@@ -62,6 +62,12 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - Reduced public health output to minimal status while preserving database readiness gating.
 - Independent post-fix result: **15/15 backend and 10/10 authenticated UI checks passed**; final audit found no Critical/High/Medium functional vulnerabilities.
 
+## Shelter Capacity Tracker — 2026-12-07
+- `GET /api/shelters` (any signed-in role): shelters with capacity, occupied, available_spaces, occupancy_percent, availability_status (available / limited <20% / full) and totals; `can_manage` true only for administrators.
+- `PATCH /api/shelters/{id}` (administrator only): body `{capacity>=1, 0<=occupied<=capacity}`; available is derived server-side; rate limited (60/5 min); audited in `audit_logs` (resource_type `shelter`, before/after); marks `capacity_source: administrator_update`.
+- Citizen dashboard, rescue dashboard and map popups show capacity / occupied / available with status bar; admin command centre has a new "Shelters" tab with inline validated editing.
+- Seed uses `$setOnInsert`, so administrator updates persist across restarts. Shelter records themselves remain labelled demo data.
+
 ## API Surface
 ### Public
 - `GET /api/health`
@@ -71,6 +77,7 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 ### Authenticated Shared
 - `GET /api/me`
 - `GET /api/map-data`
+- `GET /api/shelters`
 - `POST /api/incidents`
 - `GET /api/incidents/{incident_id}`
 - `GET /api/files/{file_id}/download`
@@ -85,6 +92,7 @@ Build a premium, production-quality, full-stack disaster intelligence and emerge
 - `PATCH /api/incidents/{incident_id}/status`
 - `PATCH /api/incidents/{incident_id}/assign`
 - `POST /api/risk/assessments`
+- `PATCH /api/shelters/{shelter_id}` (Administrator)
 - `GET /api/users`
 - `PATCH /api/users/{user_id}/role`
 - `POST /api/cron/evidence-retention` (private scheduled webhook)
